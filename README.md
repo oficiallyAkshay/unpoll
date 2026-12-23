@@ -1,5 +1,9 @@
 # unpoll
 
+<p align="center">
+  <a href="https://github.com/oficiallyAkshay/clonometer"><img alt="clones of this repository, last seven days and all time" src="https://img.shields.io/badge/dynamic/json?url=https://raw.githubusercontent.com/oficiallyAkshay/unpoll/badges/clones.json&query=$.badge&label=clones&logo=github&logoColor=white"></a>
+</p>
+
 unpoll keeps a personal tool's change feeds alive and delivers each change to your program as one event shape. It receives change pings, saves each change to disk before acting on it, hands it to your program, retries failures and raises an alert when something needs a person.
 
 Status: staging. Not yet released.
