@@ -1,0 +1,12 @@
+{
+  "stage": "test",
+  "status": "skipped",
+  "evidence": [
+    {
+      "kind": "skip-reason",
+      "ref": "no integration target; the real run and the package tests stand in",
+      "at": "2026-12-22T11:33:50.728Z"
+    }
+  ],
+  "skipReason": "no integration target; the real run and the package tests stand in"
+}

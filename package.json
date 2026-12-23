@@ -1,0 +1,55 @@
+{
+  "name": "unpoll",
+  "version": "0.0.0",
+  "description": "Keeps a personal tool's change feeds alive and delivers each change to an agent as one event shape.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oficiallyAkshay/unpoll.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    ".",
+    "packages/gmail",
+    "packages/gcal",
+    "packages/gcontacts",
+    "packages/imessage",
+    "packages/whatsapp"
+  ],
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.mjs"
+    },
+    "./contract": {
+      "types": "./src/contract/generated/contract.d.ts",
+      "default": "./src/contract/index.mjs"
+    },
+    "./testing": {
+      "types": "./src/testing/index.d.ts",
+      "default": "./src/testing/index.mjs"
+    },
+    "./auth": {
+      "types": "./src/auth/index.d.ts",
+      "default": "./src/auth/index.mjs"
+    }
+  },
+  "files": [
+    "src",
+    "service",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.mjs\""
+  },
+  "bin": {
+    "unpoll": "./src/cli/index.mjs"
+  }
+}

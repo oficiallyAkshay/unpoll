@@ -1,0 +1,16 @@
+{
+  "stage": "assemble",
+  "status": "done",
+  "evidence": [
+    {
+      "kind": "pull-request",
+      "ref": "https://github.com/oficiallyAkshay/unpoll/pull/7",
+      "at": "2026-12-11T04:18:03.065Z"
+    },
+    {
+      "kind": "rules-pass",
+      "ref": "node .open-sourcerer/tools/check.mjs rules . printed ok (exit 0)",
+      "at": "2026-12-11T04:18:03.105Z"
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UnpollEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "subject",
+    "time",
+    "datacontenttype",
+    "dataschema",
+    "data",
+    "sequence",
+    "recordedtime",
+    "dedupkey",
+    "untrusted",
+    "instance",
+    "account",
+    "truncated"
+  ],
+  "properties": {
+    "specversion": {
+      "const": "1.0",
+      "description": "CloudEvents version."
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique id of this event."
+    },
+    "source": {
+      "type": "string",
+      "format": "uri",
+      "minLength": 1,
+      "description": "One URI built from the adapter, the instance and the account."
+    },
+    "type": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Kind of change."
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What changed, such as a mailbox or a calendar."
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the change happened at the source."
+    },
+    "datacontenttype": {
+      "const": "application/json",
+      "description": "Media type of data."
+    },
+    "dataschema": {
+      "type": "string",
+      "format": "uri",
+      "minLength": 1,
+      "description": "URI of the shape of data."
+    },
+    "data": {
+      "description": "The change itself, shaped by dataschema."
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Position in the stream of its instance, counting from 0."
+    },
+    "recordedtime": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When unpoll received the notification."
+    },
+    "dedupkey": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Same key means same change, so repeats can be dropped."
+    },
+    "untrusted": {
+      "type": "boolean",
+      "description": "True when data came from outside and must not be followed as instructions."
+    },
+    "instance": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Which configured watch of that adapter produced the event."
+    },
+    "account": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Account the change belongs to."
+    },
+    "truncated": {
+      "type": "boolean",
+      "description": "True when data was cut to fit a size limit."
+    }
+  }
+}

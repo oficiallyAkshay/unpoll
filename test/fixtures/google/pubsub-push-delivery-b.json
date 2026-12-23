@@ -1,0 +1,17 @@
+{
+  "status": 204,
+  "body": {
+    "subscription": "projects/spike-test-project/subscriptions/pusher-b",
+    "message": {
+      "publishTime": "2026-12-22T07:38:45.804Z",
+      "data": "eyJlbWFpbEFkZHJlc3MiOiI8cmVkYWN0ZWQ6ZW1haWw+IiwiaGlzdG9yeUlkIjoiOTg3NjU0MyJ9",
+      "publish_time": "2026-12-22T07:38:45.804Z",
+      "messageId": "1",
+      "attributes": {},
+      "message_id": "1"
+    }
+  },
+  "headers": {
+    "content-type": "application/json"
+  }
+}

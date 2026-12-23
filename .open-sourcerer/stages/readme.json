@@ -1,0 +1,11 @@
+{
+  "stage": "readme",
+  "status": "done",
+  "evidence": [
+    {
+      "kind": "pull-request",
+      "ref": "https://github.com/oficiallyAkshay/unpoll/pull/9",
+      "at": "2026-12-11T04:18:03.144Z"
+    }
+  ]
+}

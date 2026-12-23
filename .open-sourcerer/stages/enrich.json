@@ -1,0 +1,11 @@
+{
+  "stage": "enrich",
+  "status": "done",
+  "evidence": [
+    {
+      "kind": "enrich-check",
+      "ref": "check.mjs enrich .open-sourcerer printed ok (exit 0) on an empty enrich.json list; defects from the real run (spike/real-run.md) are their own fix tickets",
+      "at": "2026-12-22T11:34:55.722Z"
+    }
+  ]
+}

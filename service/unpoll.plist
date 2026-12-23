@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- launchd agent. Install as ~/Library/LaunchAgents/unpoll.plist, adjust the paths and
+     put UNPOLL_TOKEN in the environment from a file only you can read, then:
+     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/unpoll.plist
+     The wrapper turns exits 2, 3, 4, 5 and 6 into a clean stop, so launchd does not restart them. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>unpoll</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>/usr/local/lib/unpoll/service/unpoll-service.sh</string>
+    <string>run</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>UNPOLL_CONFIG</key>
+    <string>/usr/local/etc/unpoll/config.json</string>
+    <key>UNPOLL_DELIVER_COMMAND</key>
+    <string>/usr/local/bin/handle-unpoll-event</string>
+    <key>UNPOLL_ALERT_COMMAND</key>
+    <string>/usr/local/bin/handle-unpoll-alert</string>
+  </dict>
+  <!-- unpoll's log. The folder must exist and you must be able to write to it. -->
+  <key>StandardErrorPath</key>
+  <string>/usr/local/var/log/unpoll.log</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+</dict>
+</plist>

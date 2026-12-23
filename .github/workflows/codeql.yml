@@ -1,0 +1,61 @@
+# Code scanning for the whole repository (the core and every adapter package), once per run.
+# CodeQL needs GitHub code scanning, which a private repository has only with a paid plan. The guard job
+# asks first, with the job's own token: on a private repository the analyze job is skipped and the run
+# passes. Once the repository is public, it runs on every push to main, every pull request and weekly.
+# Secret scanning is a repository setting, not a workflow: it covers the whole repository once it is on.
+# The ci workflow's leak scan (gitleaks over the full history) covers every package meanwhile.
+# Every action is pinned to the full commit of its release tag (codeql-action v4.39.7).
+name: codeql
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: codeql-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      public: ${{ steps.visibility.outputs.public }}
+    steps:
+      - name: Ask whether the repository is public
+        id: visibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          private="$(gh api "repos/${REPOSITORY}" --jq .private)"
+          if [ "$private" = "false" ]; then
+            echo "public=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "public=false" >> "$GITHUB_OUTPUT"
+            echo "CodeQL skipped on a private repository"
+          fi
+
+  analyze:
+    needs: guard
+    if: needs.guard.outputs.public == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: javascript-typescript
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7

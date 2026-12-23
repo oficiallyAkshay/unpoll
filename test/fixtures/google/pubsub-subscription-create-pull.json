@@ -1,0 +1,10 @@
+{
+  "status": 200,
+  "body": {
+    "name": "projects/spike-test-project/subscriptions/reader-a",
+    "topic": "projects/spike-test-project/topics/gmail-watch",
+    "pushConfig": {},
+    "ackDeadlineSeconds": 10,
+    "messageRetentionDuration": "604800s"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "stage": "carve",
+  "status": "done",
+  "evidence": [
+    {
+      "kind": "pull-request",
+      "ref": "078c9c66f496874f5e9f064c827f69d4175eeb4e",
+      "at": "2026-11-03T07:32:19.630Z"
+    },
+    {
+      "kind": "pull-request",
+      "ref": "bdbc0bb26451cd9029f365e616a449287e22b738",
+      "at": "2026-11-03T07:32:23.266Z"
+    }
+  ]
+}

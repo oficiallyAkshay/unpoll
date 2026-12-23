@@ -1,0 +1,40 @@
+{
+  "name": "unpoll-imessage",
+  "version": "0.0.0",
+  "private": true,
+  "description": "iMessage source for unpoll: reads the Messages store read-only by ROWID cursor and delivers each message, edit, unsend, delete, reaction and receipt as one event.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oficiallyAkshay/unpoll.git",
+    "directory": "packages/imessage"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "peerDependencies": {
+    "unpoll": "0.0.0 || ^1"
+  },
+  "devDependencies": {
+    "unpoll": "0.0.0 || ^1"
+  },
+  "peerDependenciesMeta": {
+    "unpoll": {
+      "optional": true
+    }
+  }
+}

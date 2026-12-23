@@ -1,0 +1,19 @@
+# systemd user unit. Install as ~/.config/systemd/user/unpoll.service, adjust the
+# paths, then: systemctl --user enable --now unpoll
+# The wrapper turns exits 2, 3, 4, 5 and 6 into a clean stop, so they are not restarted.
+[Unit]
+Description=unpoll
+
+[Service]
+Type=simple
+Environment=UNPOLL_CONFIG=%h/.config/unpoll/config.json
+Environment=UNPOLL_DELIVER_COMMAND=/usr/local/bin/handle-unpoll-event
+Environment=UNPOLL_ALERT_COMMAND=/usr/local/bin/handle-unpoll-alert
+# Keep UNPOLL_TOKEN in a file only you can read, not in this unit.
+EnvironmentFile=-%h/.config/unpoll/token.env
+ExecStart=/bin/sh /usr/local/lib/unpoll/service/unpoll-service.sh run
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

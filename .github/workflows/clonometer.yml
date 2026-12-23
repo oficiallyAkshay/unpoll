@@ -1,0 +1,23 @@
+# Clonometer counts the clones and views of the whole repository once, for the core and every adapter package.
+name: clonometer
+
+on:
+  # Private repository: a tick that only skips is still billed, so tick at the two
+  # slots only. Make it hourly again (and pass runs-per-day) when public.
+  schedule: [{cron: "17 3,15 * * *"}]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: {group: clonometer}
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: oficiallyAkshay/clonometer@5a197304d2669a3f9150447623391b1bdea4daf9 # main on 2026-12-19, ahead of v1.2.0; Dependabot moves it
+        with:
+          token: ${{ secrets.TRAFFIC_TOKEN }}
+          metrics: clones,views

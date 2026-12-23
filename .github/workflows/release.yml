@@ -1,0 +1,293 @@
+# Release workflow for the whole package family. Lives in this repository only.
+# Manual trigger only (workflow_dispatch): nothing starts it by itself. No token and no secret anywhere:
+# npm trusted publishing (OIDC) proves the identity. The publish job runs in the GitHub environment
+# "release".
+# Setup once (owner), for each package: npm trusted publisher = this repository + this file; GitHub
+# environment "release".
+# One package per run: the dispatch names the package (unpoll, unpoll-gmail, unpoll-gcal, unpoll-gcontacts, unpoll-imessage or unpoll-whatsapp); the run
+# publishes that package alone, under its own name and the version in its own package.json, and tags the
+# commit <name>@<version> (for example unpoll-gmail@1.0.0). A release of one package publishes no other.
+# The guard job refuses an adapter while the core (unpoll) has no public release on npm, with the reason:
+# the core passes its gate before its adapters (.github/scripts/packages.mjs).
+# Modes: dry-run runs the guard and npm publish --dry-run, which prints the package name, version and
+# file list and publishes nothing. preflight (the default) runs the guard, the check and build jobs and
+# prints the tarball hash. Only a dispatch with mode release reaches the publish job.
+# Flow of a release: a dispatch names the leak gate commit and this commit; the check job runs the leak
+# gate itself on this exact commit, the build job builds the tarball, the publish job publishes it, and the
+# verify job proves the registry holds that tarball. There is no per-release hash approval (owner, 2026-12-19).
+# Publish goes straight to latest: npm publish takes no --tag, so npm applies latest itself. There is no
+# dist-tag step, because a trusted publisher cannot manage dist-tags (npm E403) without an owner step.
+# After publish, the verify job proves that the registry holds the tarball the build job made
+# (dist.integrity) and that latest names this version; a mismatch or a missing version fails it. Only then
+# the tag job writes the release tag.
+# The publish job installs npm 11.21.0 first, because trusted publishing needs npm 11.5.1 or later.
+# The check job fetches the leak gate repository without a token, so that repository must be public
+# before the first run; until then the check job fails at its checkout and nothing is published.
+# Action tags are pinned to full commit SHAs; gitleaks is pinned by version and by the sha256 GitHub
+# publishes for the release asset.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: the package to release; a run releases this package only
+        type: choice
+        options:
+          - unpoll
+          - unpoll-gmail
+          - unpoll-gcal
+          - unpoll-gcontacts
+          - unpoll-imessage
+          - unpoll-whatsapp
+        required: true
+      mode:
+        description: dry-run prints what npm would publish; preflight runs the check and build jobs; release also publishes
+        type: choice
+        options:
+          - dry-run
+          - preflight
+          - release
+        default: preflight
+        required: false
+      leakgate_sha:
+        description: full 40-character commit of the leak gate to run (pins the gate itself; not needed for dry-run)
+        required: false
+      commit:
+        description: full 40-character commit this release is for (the soak-start commit); the run fails if it is another commit (not needed for dry-run)
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.package }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    outputs:
+      dir: ${{ steps.plan.outputs.dir }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Refuse an adapter while the core has no public release
+        id: plan
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: node .github/scripts/packages.mjs release "$PACKAGE"
+
+  dry-run:
+    if: ${{ inputs.mode == 'dry-run' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Install npm 11.21.0 (the npm the publish job uses)
+        run: npm install -g npm@11.21.0
+      - run: npm ci --ignore-scripts --no-audit
+      - name: Find the package
+        id: where
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: node .github/scripts/packages.mjs locate "$PACKAGE"
+      - name: npm publish --dry-run (publishes nothing)
+        working-directory: ${{ steps.where.outputs.dir }}
+        run: npm publish --dry-run --ignore-scripts --provenance=false
+
+  # A dry-run skips this job, and so check and every job after it: a job whose need is skipped is skipped.
+  # The skip lives here so the check job itself carries no condition that could let a release skip it.
+  not-dry-run:
+    if: ${{ inputs.mode != 'dry-run' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "not a dry-run, so the check and build jobs run"
+
+  check:
+    needs: [guard, not-dry-run]
+    runs-on: ubuntu-latest
+    outputs:
+      dir: ${{ needs.guard.outputs.dir }}
+    steps:
+      - name: Refuse unless the dispatched commit is this commit
+        env:
+          DISPATCHED: ${{ inputs.commit }}
+        run: |
+          case "$DISPATCHED" in
+            *[!0-9a-f]*|"") echo "refused: commit must be 40 lowercase hex characters"; exit 1 ;;
+          esac
+          [ "${#DISPATCHED}" -eq 40 ] || { echo "refused: commit must be 40 lowercase hex characters"; exit 1; }
+          [ "$DISPATCHED" = "$GITHUB_SHA" ] || { echo "refused: the workflow runs on another commit than the one dispatched"; exit 1; }
+      - name: Refuse unless the gate commit is a full sha
+        env:
+          GATE_SHA: ${{ inputs.leakgate_sha }}
+        run: |
+          case "$GATE_SHA" in
+            *[!0-9a-f]*|"") echo "refused: leakgate_sha must be 40 lowercase hex characters"; exit 1 ;;
+          esac
+          [ "${#GATE_SHA}" -eq 40 ] || { echo "refused: leakgate_sha must be 40 lowercase hex characters"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: oficiallyAkshay/leakgate
+          ref: ${{ inputs.leakgate_sha }}
+          path: tool
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Install gitleaks (pinned version and sha256)
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+          GITLEAKS_DIGEST: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_DIGEST}  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/gitleaks-bin"
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP/gitleaks-bin" gitleaks
+      - name: Run the leak gate on this commit
+        env:
+          LEAKGATE_GITLEAKS: ${{ runner.temp }}/gitleaks-bin/gitleaks
+          LEAKGATE_FINDINGS_DIR: ${{ runner.temp }}/leakgate-findings
+        run: |
+          rm -f "$RUNNER_TEMP/leak-gate-report.json"
+          node tool/bin/leakgate.mjs candidate --report > "$RUNNER_TEMP/leak-gate-report.json" || true
+      - name: Refuse unless the leak gate ran and passed for this commit
+        env:
+          REPORT: ${{ runner.temp }}/leak-gate-report.json
+        run: |
+          if [ ! -s "$REPORT" ]; then echo "refused: leak gate report missing"; exit 1; fi
+          node -e '
+            let r;
+            try { r = JSON.parse(require("fs").readFileSync(process.env.REPORT, "utf8")); } catch { console.error("refused: leak gate report unreadable"); process.exit(1); }
+            if (!r || r.result !== "pass" || r.findings !== 0) { console.error("refused: leak gate did not pass"); process.exit(1); }
+            if (r.commit !== process.env.GITHUB_SHA) { console.error("refused: report is for another commit"); process.exit(1); }
+          '
+
+  build:
+    needs: check
+    runs-on: ubuntu-latest
+    outputs:
+      sha256: ${{ steps.hash.outputs.sha256 }}
+      integrity: ${{ steps.hash.outputs.integrity }}
+      name: ${{ steps.hash.outputs.name }}
+      version: ${{ steps.hash.outputs.version }}
+    defaults:
+      run:
+        working-directory: ${{ needs.check.outputs.dir }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+        working-directory: .
+      - run: npm test
+      - name: Pack and hash
+        id: hash
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist"
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/dist"
+          f=$(ls "$RUNNER_TEMP"/dist/*.tgz)
+          h=$(sha256sum "$f" | cut -d' ' -f1)
+          echo "tarball sha256 $h"
+          echo "sha256=$h" >> "$GITHUB_OUTPUT"
+          echo "integrity=sha512-$(openssl dgst -sha512 -binary "$f" | base64 | tr -d '\n')" >> "$GITHUB_OUTPUT"
+          tar -xzOf "$f" package/package.json > "$RUNNER_TEMP/package.json"
+          echo "name=$(node -p 'require(process.argv[1]).name' "$RUNNER_TEMP/package.json")" >> "$GITHUB_OUTPUT"
+          echo "version=$(node -p 'require(process.argv[1]).version' "$RUNNER_TEMP/package.json")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tarball
+          path: ${{ runner.temp }}/dist/*.tgz
+
+  publish:
+    needs: build
+    if: ${{ inputs.mode == 'release' }}
+    runs-on: ubuntu-latest
+    environment: release
+    outputs:
+      integrity: ${{ needs.build.outputs.integrity }}
+      name: ${{ needs.build.outputs.name }}
+      version: ${{ needs.build.outputs.version }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tarball
+          path: dist
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Install npm 11.21.0 (trusted publishing needs 11.5.1 or later)
+        run: npm install -g npm@11.21.0
+      - name: Publish to latest with provenance
+        run: npm publish ./dist/*.tgz --provenance --access public
+
+  verify:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Verify the registry holds the built tarball under latest
+        env:
+          PKG_NAME: ${{ needs.publish.outputs.name }}
+          PKG_VERSION: ${{ needs.publish.outputs.version }}
+          EXPECTED: ${{ needs.publish.outputs.integrity }}
+        run: |
+          if [ -z "$PKG_NAME" ] || [ -z "$PKG_VERSION" ] || [ -z "$EXPECTED" ]; then echo "failed: the publish job gave no name, version or integrity"; exit 1; fi
+          got=""
+          for _ in $(seq 1 18); do # up to 3 minutes: npm listed a new version after more than 50 seconds on 2026-12-05
+            got=$(npm view "$PKG_NAME@$PKG_VERSION" dist.integrity 2>/dev/null || true)
+            [ -n "$got" ] && break
+            sleep 10
+          done
+          if [ -z "$got" ]; then echo "failed: the registry does not hold this version"; exit 1; fi
+          if [ "$got" != "$EXPECTED" ]; then echo "failed: the registry integrity differs from the built tarball"; exit 1; fi
+          latest=""
+          for _ in $(seq 1 18); do # up to 3 minutes: npm listed a new version after more than 50 seconds on 2026-12-05
+            latest=$(npm view "$PKG_NAME" dist-tags.latest 2>/dev/null || true)
+            [ "$latest" = "$PKG_VERSION" ] && break
+            sleep 10
+          done
+          if [ "$latest" != "$PKG_VERSION" ]; then echo "failed: latest is ${latest:-not set}, not $PKG_VERSION"; exit 1; fi
+          echo "verified: $PKG_NAME@$PKG_VERSION is latest and its integrity equals the built tarball"
+
+  tag:
+    needs: [guard, verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Tag the released commit with the package name and version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          TAG: ${{ needs.guard.outputs.tag }}
+        run: |
+          gh api "repos/${REPOSITORY}/git/refs" -f ref="refs/tags/${TAG}" -f sha="$GITHUB_SHA"
+          echo "tagged $GITHUB_SHA as $TAG"
