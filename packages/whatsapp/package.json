@@ -1,0 +1,31 @@
+{
+  "name": "unpoll-whatsapp",
+  "version": "0.0.0",
+  "private": true,
+  "description": "WhatsApp source for unpoll: compares the whole message store and delivers every message change.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oficiallyAkshay/unpoll.git",
+    "directory": "packages/whatsapp"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "peerDependencies": {
+    "unpoll": "0.0.0 || ^1"
+  },
+  "devDependencies": {
+    "unpoll": "0.0.0 || ^1"
+  }
+}

@@ -1,0 +1,141 @@
+# CI for the whole package family: the core (unpoll, the root package) and every adapter under packages/.
+# Jobs: scope picks the packages to test, test runs once for each of them, scan runs once for the repository,
+# and the aggregate job `ci` is the one required status check on main.
+# Scope: a push to main tests every package. A pull request that changes a file outside every adapter folder
+# (the core, the workflows, the lockfile) tests every package; one that changes only adapters tests the core,
+# those adapters and every package that depends on them (.github/scripts/packages.mjs).
+# Each package job installs from the committed lockfile, runs the package's tests, lints its files (node --check
+# and publint), installs its tarball in a scratch directory, checks its types (attw) and its packed size.
+# The scan job runs the leak scan (gitleaks, over the full history) and the workflow lint (actionlint), both
+# pinned by version and by the sha256 GitHub publishes for the release asset. Read-only token, no secrets, no publish.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer pull request run replaces the older one. Each push to main has its own group, so every merged commit keeps its result.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.scope.outputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pick the packages to test
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            git diff --name-only "$BASE...$HEAD" > "$RUNNER_TEMP/changed.txt"
+            echo "changed files:"; cat "$RUNNER_TEMP/changed.txt"
+            node .github/scripts/packages.mjs scope "$RUNNER_TEMP/changed.txt"
+          else
+            node .github/scripts/packages.mjs scope
+          fi
+
+  test:
+    needs: scope
+    name: test (${{ matrix.package.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.scope.outputs.packages) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.package.dir }}
+    env:
+      SIZE_LIMIT_KB: "100"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit
+        working-directory: .
+      # test
+      - run: npm test
+      # lint
+      - name: Every source file parses
+        run: |
+          for f in $(git ls-files 'src/*.mjs'); do node --check "$f" || exit 1; done
+      - name: Check the package metadata (exact tool version)
+        run: npm exec --yes --package=publint@0.3.25 -- publint
+      # package
+      - name: Pack
+        run: |
+          mkdir -p "$RUNNER_TEMP/pack"
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/pack"
+          # an adapter imports the core (unpoll/auth): install the core tarball beside it, as the registry has no copy yet
+          if [ "$PWD" != "$GITHUB_WORKSPACE" ]; then
+            (cd "$GITHUB_WORKSPACE" && npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/pack")
+          fi
+      - name: Install the tarball in a scratch directory
+        run: |
+          scratch=$(mktemp -d)
+          cd "$scratch"
+          npm init -y > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund --prefer-offline "$RUNNER_TEMP"/pack/*.tgz
+      - name: Check the types resolve (exact tool version)
+        run: npm exec --yes --package=@arethetypeswrong/cli@0.18.5 -- attw --pack
+      # size
+      - name: Packed size within limit
+        run: |
+          size=$(npm pack --dry-run --json --ignore-scripts | node -p 'Math.ceil(JSON.parse(require("fs").readFileSync(0,"utf8"))[0].size/1024)')
+          echo "packed size ${size} KB (limit ${SIZE_LIMIT_KB} KB)"
+          [ "$size" -le "$SIZE_LIMIT_KB" ]
+
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks and actionlint (pinned versions and sha256)
+        env:
+          GITLEAKS_VERSION: "8.30.1"
+          GITLEAKS_DIGEST: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+          ACTIONLINT_VERSION: "1.7.12"
+          ACTIONLINT_DIGEST: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_DIGEST}  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP/bin" gitleaks
+          curl -sSfL -o "$RUNNER_TEMP/actionlint.tgz" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_DIGEST}  $RUNNER_TEMP/actionlint.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tgz" -C "$RUNNER_TEMP/bin" actionlint
+      - name: Leak scan (full history)
+        run: '"$RUNNER_TEMP/bin/gitleaks" git . --no-banner --redact'
+      - name: Workflow lint
+        run: '"$RUNNER_TEMP/bin/actionlint"'
+
+  ci:
+    if: always()
+    needs: [scope, test, scan]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          case "$RESULTS" in *failure*|*cancelled*|*skipped*) exit 1 ;; esac

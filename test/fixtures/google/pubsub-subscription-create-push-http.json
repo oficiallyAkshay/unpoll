@@ -1,0 +1,12 @@
+{
+  "status": 200,
+  "body": {
+    "name": "projects/spike-test-project/subscriptions/pusher-a",
+    "topic": "projects/spike-test-project/topics/gmail-watch",
+    "pushConfig": {
+      "pushEndpoint": "http://<redacted:url>"
+    },
+    "ackDeadlineSeconds": 10,
+    "messageRetentionDuration": "604800s"
+  }
+}

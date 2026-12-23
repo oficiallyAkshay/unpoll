@@ -1,0 +1,34 @@
+{
+  "name": "unpoll-gmail",
+  "version": "0.0.0",
+  "description": "Gmail source for unpoll: verifies Pub/Sub pushes, reads history and delivers new messages.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oficiallyAkshay/unpoll.git",
+    "directory": "packages/gmail"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "peerDependencies": {
+    "unpoll": "0.0.0 || ^1"
+  },
+  "devDependencies": {
+    "unpoll": "0.0.0 || ^1"
+  }
+}

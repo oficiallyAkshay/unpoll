@@ -1,0 +1,12 @@
+# One Dependabot config for the whole repository: the actions of every workflow, and the npm packages of
+# the core and every adapter package (one lockfile at the root covers all workspaces).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
