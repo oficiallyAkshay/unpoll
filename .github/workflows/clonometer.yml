@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     steps:
-      - uses: oficiallyAkshay/clonometer@5a197304d2669a3f9150447623391b1bdea4daf9 # main on 2026-12-19, ahead of v1.2.0; Dependabot moves it
+      - uses: oficiallyAkshay/clonometer@026d00ab6436f4a5bbde921cc23bfa7b6ab1fab4 # main on 2026-12-19, ahead of v1.2.0; Dependabot moves it
         with:
           token: ${{ secrets.TRAFFIC_TOKEN }}
           metrics: clones,views
