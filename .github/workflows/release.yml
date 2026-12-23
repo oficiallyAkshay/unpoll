@@ -21,7 +21,7 @@
 # (dist.integrity) and that latest names this version; a mismatch or a missing version fails it. Only then
 # the tag job writes the release tag.
 # The publish job installs npm 11.21.0 first, because trusted publishing needs npm 11.5.1 or later.
-# The check job fetches the leak gate repository without a token, so that repository must be public
+# The check job fetches the spillproof repository without a token, so that repository must be public
 # before the first run; until then the check job fails at its checkout and nothing is published.
 # Action tags are pinned to full commit SHAs; gitleaks is pinned by version and by the sha256 GitHub
 # publishes for the release asset.
@@ -50,8 +50,8 @@ on:
           - release
         default: preflight
         required: false
-      leakgate_sha:
-        description: full 40-character commit of the leak gate to run (pins the gate itself; not needed for dry-run)
+      spillproof_sha:
+        description: full 40-character commit of spillproof to run (pins the gate itself; not needed for dry-run)
         required: false
       commit:
         description: full 40-character commit this release is for (the soak-start commit); the run fails if it is another commit (not needed for dry-run)
@@ -130,12 +130,12 @@ jobs:
           [ "$DISPATCHED" = "$GITHUB_SHA" ] || { echo "refused: the workflow runs on another commit than the one dispatched"; exit 1; }
       - name: Refuse unless the gate commit is a full sha
         env:
-          GATE_SHA: ${{ inputs.leakgate_sha }}
+          GATE_SHA: ${{ inputs.spillproof_sha }}
         run: |
           case "$GATE_SHA" in
-            *[!0-9a-f]*|"") echo "refused: leakgate_sha must be 40 lowercase hex characters"; exit 1 ;;
+            *[!0-9a-f]*|"") echo "refused: spillproof_sha must be 40 lowercase hex characters"; exit 1 ;;
           esac
-          [ "${#GATE_SHA}" -eq 40 ] || { echo "refused: leakgate_sha must be 40 lowercase hex characters"; exit 1; }
+          [ "${#GATE_SHA}" -eq 40 ] || { echo "refused: spillproof_sha must be 40 lowercase hex characters"; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: candidate
@@ -143,8 +143,8 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: oficiallyAkshay/leakgate
-          ref: ${{ inputs.leakgate_sha }}
+          repository: oficiallyAkshay/spillproof
+          ref: ${{ inputs.spillproof_sha }}
           path: tool
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -161,11 +161,11 @@ jobs:
           tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP/gitleaks-bin" gitleaks
       - name: Run the leak gate on this commit
         env:
-          LEAKGATE_GITLEAKS: ${{ runner.temp }}/gitleaks-bin/gitleaks
-          LEAKGATE_FINDINGS_DIR: ${{ runner.temp }}/leakgate-findings
+          SPILLPROOF_GITLEAKS: ${{ runner.temp }}/gitleaks-bin/gitleaks
+          SPILLPROOF_FINDINGS_DIR: ${{ runner.temp }}/spillproof-findings
         run: |
           rm -f "$RUNNER_TEMP/leak-gate-report.json"
-          node tool/bin/leakgate.mjs candidate --report > "$RUNNER_TEMP/leak-gate-report.json" || true
+          node tool/bin/spillproof.mjs candidate --allow-no-wordlist --report > "$RUNNER_TEMP/leak-gate-report.json" || true
       - name: Refuse unless the leak gate ran and passed for this commit
         env:
           REPORT: ${{ runner.temp }}/leak-gate-report.json
