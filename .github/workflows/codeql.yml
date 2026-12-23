@@ -3,7 +3,7 @@
 # asks first, with the job's own token: on a private repository the analyze job is skipped and the run
 # passes. Once the repository is public, it runs on every push to main, every pull request and weekly.
 # Secret scanning is a repository setting, not a workflow: it covers the whole repository once it is on.
-# The ci workflow's leak scan (gitleaks over the full history) covers every package meanwhile.
+# The ci workflow's leak guard (Spillproof, new commits only) covers every package meanwhile.
 # Every action is pinned to the full commit of its release tag (codeql-action v4.39.7).
 name: codeql
 

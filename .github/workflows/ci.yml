@@ -6,8 +6,9 @@
 # those adapters and every package that depends on them (.github/scripts/packages.mjs).
 # Each package job installs from the committed lockfile, runs the package's tests, lints its files (node --check
 # and publint), installs its tarball in a scratch directory, checks its types (attw) and its packed size.
-# The scan job runs the leak scan (gitleaks, over the full history) and the workflow lint (actionlint), both
-# pinned by version and by the sha256 GitHub publishes for the release asset. Read-only token, no secrets, no publish.
+# The scan job runs Spillproof, the leak guard, as one step (new commits only, general rules only, pinned to a
+# full commit of its release) and the workflow lint (actionlint, pinned by version and by the sha256 GitHub
+# publishes for the release asset). The release workflow keeps the full scan. Read-only token, no secrets, no publish.
 name: ci
 
 on:
@@ -109,22 +110,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Install gitleaks and actionlint (pinned versions and sha256)
+      - name: Install actionlint (pinned version and sha256)
         env:
-          GITLEAKS_VERSION: "8.30.1"
-          GITLEAKS_DIGEST: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
           ACTIONLINT_VERSION: "1.7.12"
           ACTIONLINT_DIGEST: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
-          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          echo "${GITLEAKS_DIGEST}  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
-          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP/bin" gitleaks
           curl -sSfL -o "$RUNNER_TEMP/actionlint.tgz" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
           echo "${ACTIONLINT_DIGEST}  $RUNNER_TEMP/actionlint.tgz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/actionlint.tgz" -C "$RUNNER_TEMP/bin" actionlint
-      - name: Leak scan (full history)
-        run: '"$RUNNER_TEMP/bin/gitleaks" git . --no-banner --redact'
+      - name: Leak guard (new commits only)
+        uses: oficiallyAkshay/spillproof@f111f517e6447d79d2fe1494180a2c7cb52fae0e # v0.2.0
       - name: Workflow lint
         run: '"$RUNNER_TEMP/bin/actionlint"'
 
