@@ -1,23 +1,25 @@
+# GitHub keeps clone traffic for fourteen days. clonometer is started every
+# hour, at minute 17, to read it, and keeps a lifetime ledger on the badges
+# branch, which the README badge reads.
+# GitHub disables a scheduled workflow on a public repository after 60 days
+# with no commit; any commit on any branch resets that clock.
 # Clonometer counts the clones and views of the whole repository once, for the core and every adapter package.
 name: clonometer
-
 on:
-  # Private repository: a tick that only skips is still billed, so tick at the two
-  # slots only. Make it hourly again (and pass runs-per-day) when public.
-  schedule: [{cron: "17 3,15 * * *"}]
+  schedule: [{cron: "17 * * * *"}]
   workflow_dispatch:
-
 permissions: {}
-
 concurrency: {group: clonometer}
-
 jobs:
   count:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Everything the job does runs through its own TRAFFIC_TOKEN; the
+    # built-in GITHUB_TOKEN is never used, so the job needs none of it.
     permissions: {}
     steps:
-      - uses: oficiallyAkshay/clonometer@5a197304d2669a3f9150447623391b1bdea4daf9 # main on 2026-12-19, ahead of v1.2.0; Dependabot moves it
+      - uses: oficiallyAkshay/clonometer@b1cc1b48ac9a6a38ae505cf060a0a1de82682413 # v1.2.0
         with:
           token: ${{ secrets.TRAFFIC_TOKEN }}
+          runs-per-day: ${{ vars.CLONOMETER_RUNS_PER_DAY }}
           metrics: clones,views
