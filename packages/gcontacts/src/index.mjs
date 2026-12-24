@@ -77,7 +77,7 @@ export async function create(options = {}) {
   const store = options.store ?? (stateFile ? createFileStore({ path: stateFile }) : createMemoryStore());
 
   const loaded = (await store.read()) ?? {};
-  const state = { personFields: loaded.personFields ?? null, syncToken: loaded.syncToken ?? null, items: Object.fromEntries(Object.entries(loaded.items ?? {}).map(([id, item]) => [id, { etag: item.etag, rev: item.rev }])) };
+  const state = { personFields: loaded.personFields ?? null, syncToken: loaded.syncToken ?? null, items: Object.fromEntries(Object.entries(loaded.items ?? {}).map(([id, item]) => [id, { etag: item.etag }])) };
   // A saved file with a field the state does not keep (an old one) is written once more.
   let stale = JSON.stringify(loaded) !== JSON.stringify(state);
   const save = async () => {
@@ -109,7 +109,7 @@ export async function create(options = {}) {
       return serial(async () => {
         let kind;
         try {
-          kind = await syncContacts({ client, state, personFields, save, now, sleep, signal, admit, dirty: stale });
+          kind = await syncContacts({ client, state, personFields, save, sleep, signal, admit, dirty: stale });
         } catch (err) {
           const failed = clean(err);
           say("warn", "a contacts read failed", { code: failed.code });
@@ -118,7 +118,7 @@ export async function create(options = {}) {
         const count = Object.keys(state.items).length;
         say("info", "contacts read", { kind, contacts: count });
         const feed = {};
-        for (const [resourceName, held] of Object.entries(state.items)) feed[resourceName] = { resourceName, etag: held.etag, rev: held.rev };
+        for (const [resourceName, held] of Object.entries(state.items)) feed[resourceName] = { resourceName, etag: held.etag };
         return feed;
       });
     },
@@ -137,7 +137,7 @@ export async function create(options = {}) {
         account,
         subject: "contacts",
         dataschema: "urn:unpoll-gcontacts:contact",
-        dedupkey: `${change.id}@${change.value.etag}:${change.value.rev}`,
+        dedupkey: `${change.id}@${change.value.etag}`,
         data: change.value,
       };
     },
