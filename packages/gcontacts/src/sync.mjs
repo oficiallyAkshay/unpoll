@@ -1,10 +1,12 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { BACKOFF_BASE_MS, BACKOFF_MAX_MS, MAX_ATTEMPTS, MAX_READS_PER_MINUTE, WINDOW_MS } from "./constants.mjs";
 
 // The People API says a sync token is no longer valid with a 410, or with a 400
-// that names EXPIRED_SYNC_TOKEN. The error shows as a bare code, an HTTP style
-// response status, a reason, or the name inside the message.
-export function isSyncTokenGone(err) {
-  if (err?.code === 410 || err?.response?.status === 410) return true;
+// that names EXPIRED_SYNC_TOKEN. The package's own client gives the HTTP status as
+// `code` (a 410 is code 410) and the EXPIRED_SYNC_TOKEN name as `reason`; it never
+// sets `response`. The name inside the message is read too, for a client of an embedder.
+function isSyncTokenGone(err) {
+  if (err?.code === 410) return true;
   return /EXPIRED_SYNC_TOKEN/.test(`${err?.reason ?? ""} ${err?.message ?? ""}`);
 }
 
@@ -15,15 +17,9 @@ function isSyncTokenRefused(err) {
   return isSyncTokenGone(err) || (err?.code === 400 && err?.reason === "INVALID_ARGUMENT");
 }
 
-const defaultSleep = (ms, signal) =>
-  new Promise((resolve, reject) => {
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener("abort", () => (clearTimeout(timer), reject(signal.reason)), { once: true });
-  });
-
 // A limit of reads in a sliding minute: a read waits until the oldest read of the
 // last minute is a minute old.
-export function createLimiter({ max = MAX_READS_PER_MINUTE, now, sleep = defaultSleep }) {
+export function createLimiter({ max = MAX_READS_PER_MINUTE, now, sleep = delay }) {
   const stamps = [];
   return async function admit(signal) {
     for (;;) {
@@ -40,7 +36,7 @@ export function createLimiter({ max = MAX_READS_PER_MINUTE, now, sleep = default
 
 // One read, within the limit; a 429 waits (the Retry-After time, else a doubling
 // backoff) and reads again, up to MAX_ATTEMPTS reads.
-function reader({ client, admit, sleep = defaultSleep, signal }) {
+function reader({ client, admit, sleep = delay, signal }) {
   return async (params) => {
     for (let attempt = 1; ; attempt += 1) {
       signal?.throwIfAborted();
@@ -93,9 +89,7 @@ async function readAll(read, { personFields, syncToken }) {
 // What one contact is after a read. Same etag: the held record, so no event. A
 // new etag: a new record. Google changes the etag with every change of a contact.
 function place(held, person) {
-  if (!held) return { etag: person.etag, rev: 0 };
-  if (held.etag !== person.etag) return { etag: person.etag, rev: held.rev };
-  return { etag: held.etag, rev: held.rev };
+  return held && held.etag === person.etag ? held : { etag: person.etag };
 }
 
 // Bring the state up to date; resolves with the kind of read that ran. State is
@@ -104,7 +98,7 @@ function place(held, person) {
 //   full read, never a second one in the same call)
 //   an incremental read: the changes since the token, a deleted contact has
 //   metadata.deleted.
-export async function syncContacts({ client, state, personFields, save, now, sleep, signal, admit, dirty = false }) {
+export async function syncContacts({ client, state, personFields, save, sleep, signal, admit, dirty = false }) {
   const read = reader({ client, admit: admit, sleep, signal });
   const fieldsChanged = state.personFields !== personFields;
 
@@ -112,14 +106,17 @@ export async function syncContacts({ client, state, personFields, save, now, sle
     const { people, nextSyncToken } = await readAll(read, { personFields });
     const items = {};
     for (const person of people) if (!person.deleted) items[person.resourceName] = place(state.items[person.resourceName], person);
-    await commit({ items, syncToken: nextSyncToken });
+    await commit({ items, syncToken: nextSyncToken, isFull: true });
     return "full";
   };
-  // Saves only when the poll changed the contacts or the fields, or the file held
-  // more than the state (`dirty`): an idle poll writes nothing. The newer token stays in memory; the saved one still works
-  // (an expired one gives one full read).
-  const commit = async ({ items, syncToken }) => {
-    const changed = dirty || state.personFields !== personFields || !state.syncToken || JSON.stringify(state.items) !== JSON.stringify(items);
+  // Saves when the poll changed the contacts or the fields, or the file held more
+  // than the state (`dirty`), or a full read brought a token other than the saved one
+  // (the saved one was refused or expired: it is written over once, so a restart does
+  // not pay a refused read and a full read again). An incremental poll that brings
+  // a new token with no change saves nothing: Google lets a token live 7 days, and
+  // a write on every idle poll costs more than the one refused read after a restart.
+  const commit = async ({ items, syncToken, isFull }) => {
+    const changed = dirty || state.personFields !== personFields || !state.syncToken || JSON.stringify(state.items) !== JSON.stringify(items) || (isFull && syncToken !== state.syncToken);
     state.items = items;
     state.syncToken = syncToken;
     state.personFields = personFields;

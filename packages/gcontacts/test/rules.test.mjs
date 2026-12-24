@@ -113,12 +113,12 @@ test("the source only polls: it has no push port", async () => {
   assert.deepEqual(Object.keys(source).sort(), ["name", "poll", "toEvent"]);
 });
 
-test("a feed item and its event hold only the resource name, the etag and the rev", async () => {
+test("a feed item and its event hold only the resource name and the etag", async () => {
   const { source } = await setup({ list: addressBook([person(1, "e1")]).list });
   const feed = await source.poll();
-  assert.deepEqual(Object.keys(feed["people/c1"]).sort(), ["etag", "resourceName", "rev"]);
+  assert.deepEqual(Object.keys(feed["people/c1"]).sort(), ["etag", "resourceName"]);
   const event = source.toEvent({ kind: "created", id: "people/c1", rev: 1, value: feed["people/c1"] });
-  assert.deepEqual(Object.keys(event.data).sort(), ["etag", "resourceName", "rev"]);
+  assert.deepEqual(Object.keys(event.data).sort(), ["etag", "resourceName"]);
 });
 
 test("a log entry holds only the kind of read and the number of contacts, or the code", async () => {
@@ -169,10 +169,10 @@ test("a refused token request gives an error with no text of the answer", async 
   await assert.rejects(get(), (err) => err.code === "auth" && !/invalid_grant|made-up/.test(`${err.message} ${err.stack}`));
 });
 
-test("the state after the first full read holds no name or number, only etag and rev", async () => {
+test("the state after the first full read holds no name or number, only the etag", async () => {
   const { source, saved } = await setup({ list: addressBook([person(1, "e1"), person(2, "e1")]).list });
   await source.poll();
   const state = saved();
   assert.ok(!JSON.stringify(state).includes(PLANTED) && !JSON.stringify(state).includes(PLANTED_NUMBER));
-  for (const item of Object.values(state.items)) assert.deepEqual(Object.keys(item).sort(), ["etag", "rev"]);
+  for (const item of Object.values(state.items)) assert.deepEqual(Object.keys(item).sort(), ["etag"]);
 });

@@ -40,13 +40,13 @@ test("a contact created, updated and deleted is each one change, with its etag i
 
 test("toEvent names the contact and its etag, and a delete names only the contact", async () => {
   const { source } = await setup({ list: addressBook([]).list });
-  const created = source.toEvent({ kind: "created", id: "people/c1", rev: 1, value: { resourceName: "people/c1", etag: "e1", rev: 0 } });
+  const created = source.toEvent({ kind: "created", id: "people/c1", rev: 1, value: { resourceName: "people/c1", etag: "e1" } });
   assert.deepEqual(created, {
     account: "primary",
     subject: "contacts",
     dataschema: "urn:unpoll-gcontacts:contact",
-    dedupkey: "people/c1@e1:0",
-    data: { resourceName: "people/c1", etag: "e1", rev: 0 },
+    dedupkey: "people/c1@e1",
+    data: { resourceName: "people/c1", etag: "e1" },
   });
   const gone = source.toEvent({ kind: "deleted", id: "people/c1", rev: 3 });
   assert.equal(gone.dedupkey, "people/c1#deleted@3");
@@ -307,7 +307,7 @@ test("a planted name and number never reach a log, an error or the state file", 
   assert.ok(!seen.join("").includes("sync-1"), "no token in an error");
   assert.match(seen[0], /a contacts read failed \(500\)/);
   assert.ok(logs.length > 0);
-  assert.deepEqual(Object.keys(JSON.parse(atomic.files.get("state.json")).items["people/c1"]).sort(), ["etag", "rev"]);
+  assert.deepEqual(Object.keys(JSON.parse(atomic.files.get("state.json")).items["people/c1"]).sort(), ["etag"]);
 });
 
 test("a deleted contact in a full read is not kept", async () => {
@@ -333,7 +333,7 @@ test("the state file holds nothing that derives from a contact's content", async
     const digest = createHash(algorithm).update(form).digest("hex");
     assert.ok(!text.includes(digest.slice(0, 16)), `no ${algorithm} of ${form.length} chars`);
   }
-  for (const item of Object.values(JSON.parse(text).items)) assert.deepEqual(Object.keys(item).sort(), ["etag", "rev"]);
+  for (const item of Object.values(JSON.parse(text).items)) assert.deepEqual(Object.keys(item).sort(), ["etag"]);
 });
 
 test("a state file with an old hash field loses it at the next poll", async () => {
@@ -385,6 +385,38 @@ test("an idle poll writes no state, and a poll with a change writes it once", as
   book.put(person(1, "e2"));
   await source.poll();
   assert.equal(writes, 2);
+});
+
+test("a refused token and a full read with no change: the new token is saved once, so a restart reads incrementally", async () => {
+  const kept = { personFields: "emailAddresses,names,phoneNumbers", syncToken: "bad", items: { "people/c1": { etag: "e1" } } };
+  let writes = 0;
+  const store = { read: async () => JSON.parse(JSON.stringify(kept)), write: async (d) => (Object.assign(kept, JSON.parse(JSON.stringify(d))), (writes += 1)) };
+  const kinds = [];
+  const { source, make, client } = await setup({
+    store,
+    list: ({ syncToken }) => {
+      if (syncToken === "bad") throw Object.assign(new Error("Contacts answered 400"), { code: 400, reason: "INVALID_ARGUMENT" });
+      return { data: { connections: [person(1, "e1")], nextSyncToken: "good" } };
+    },
+    log: (e) => kinds.push(e.fields.kind),
+  });
+  await source.poll();
+  assert.equal(writes, 1);
+  assert.equal(kept.syncToken, "good");
+  await source.poll();
+  assert.equal(writes, 1, "an idle poll with the same token writes nothing");
+  const restarted = await make();
+  await restarted.poll();
+  assert.equal(client.calls.at(-1).syncToken, "good");
+});
+
+test("a state file that still holds rev loads, and is written once more without it", async () => {
+  const old = { personFields: "emailAddresses,names,phoneNumbers", syncToken: "s1", items: { "people/c1": { etag: "e1", rev: 0 } } };
+  let kept = old;
+  const store = { read: async () => kept, write: async (d) => (kept = JSON.parse(JSON.stringify(d))) };
+  const { source } = await setup({ store, list: () => ({ data: { connections: [], nextSyncToken: "s1" } }) });
+  assert.deepEqual(await source.poll(), { "people/c1": { resourceName: "people/c1", etag: "e1" } });
+  assert.deepEqual(kept.items, { "people/c1": { etag: "e1" } });
 });
 
 test("every read asks for the metadata field, so a deleted contact is told from a changed one", async () => {
