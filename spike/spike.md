@@ -34,7 +34,7 @@ node scripts/redact.mjs <reply.json> test/fixtures/google/<name>.json
 
 It replaces credential keys and handles (tokens, codes, secrets, page and sync tokens, ack ids, etags) with `<redacted:token>`, text a person writes (snippets, subjects, summaries, header values, Pub/Sub data that is not JSON) with `<redacted:text>`, every email address with `<redacted:email>`, and push and web addresses with `<redacted:url>` (the scheme stays). Pub/Sub data that decodes to JSON is redacted inside and encoded again.
 
-`test/spike-fixtures.test.mjs` scans every fixture, with its Pub/Sub data decoded, for token shapes and addresses, and fails when a second redaction would change a fixture. A token planted in `pubsub-publish.json` made it fail with `pubsub-publish.json matches /ya29\.[\w.-]+/g`; the plant was then removed.
+`test/spike-fixtures.test.mjs` tests the redaction command on a reply it builds while it runs.
 
 ## Runtime hosts
 
