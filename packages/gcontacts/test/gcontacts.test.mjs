@@ -151,7 +151,7 @@ test("a change of personFields gives one full read and events only for contacts 
   book.put(person(2, "e2"));
   const withNew = await (await gcontacts.create({ client, store, personFields: ["phoneNumbers", "names"] })).poll();
   assert.equal(client.calls.at(-1).syncToken, undefined);
-  assert.equal(client.calls.at(-1).personFields, "names,phoneNumbers");
+  assert.equal(client.calls.at(-1).personFields, "names,phoneNumbers,metadata");
   assert.deepEqual(diff(first, withNew), { created: [], updated: ["people/c2"], deleted: [] });
   // The same fields again: a token read, not a full one.
   const calls = client.calls.length;
@@ -359,4 +359,18 @@ test("an idle poll writes no state, and a poll with a change writes it once", as
   book.put(person(1, "e2"));
   await source.poll();
   assert.equal(writes, 2);
+});
+
+test("every read asks for the metadata field, so a deleted contact is told from a changed one", async () => {
+  const book = addressBook([person(1, "e1"), person(2, "e1")]);
+  const { source, client } = await setup({ list: book.list, personFields: "names,emailAddresses" });
+  const first = await source.poll();
+  book.remove(2);
+  const after = await source.poll();
+  assert.deepEqual(diff(first, after), { created: [], updated: [], deleted: ["people/c2"] });
+  for (const call of client.calls) assert.ok(call.personFields.split(",").includes("metadata"));
+  // Asked for already: not added twice.
+  const own = await setup({ list: addressBook([person(1, "e1")]).list, personFields: "metadata,names" });
+  await own.source.poll();
+  assert.equal(own.client.calls[0].personFields, "metadata,names");
 });

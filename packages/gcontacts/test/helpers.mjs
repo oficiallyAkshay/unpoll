@@ -69,13 +69,16 @@ export function addressBook(initial) {
       book.delete(`people/c${id}`);
       pending.push(deleted(id));
     },
-    list: ({ syncToken }) => {
+    list: ({ syncToken, personFields = "" }) => {
       if (!syncToken) {
         version += 1;
         pending = [];
         return { data: { connections: [...book.values()], nextSyncToken: `sync-${version}` } };
       }
-      const connections = pending;
+      // As Google answers (live run, AST-3295): a deleted contact shows as a bare
+      // resource name and etag unless the read asks for the metadata field.
+      const asked = personFields.split(",").includes("metadata");
+      const connections = pending.map((p) => (p.metadata?.deleted && !asked ? { resourceName: p.resourceName, etag: "etag-gone" } : p));
       pending = [];
       version += 1;
       return { data: { connections, nextSyncToken: `sync-${version}` } };

@@ -49,6 +49,11 @@ function reader({ client, admit, sleep = defaultSleep, signal }) {
   };
 }
 
+// Google marks a deleted contact (metadata.deleted) only when the read asks for the
+// metadata field; without it the deleted contact comes back as a bare resource name
+// and etag, which reads as a change. So every read asks for it, whatever personFields says.
+const withMetadata = (fields) => (fields.split(",").includes("metadata") ? fields : `${fields},metadata`);
+
 // Read every page. Pages are reduced at once to { resourceName, etag, deleted }:
 // nothing of a contact stays in memory but those three.
 async function readAll(read, { personFields, syncToken }) {
@@ -58,7 +63,7 @@ async function readAll(read, { personFields, syncToken }) {
   do {
     const data = await read({
       resourceName: "people/me",
-      personFields,
+      personFields: withMetadata(personFields),
       pageSize: 1000,
       requestSyncToken: true,
       ...(syncToken ? { syncToken } : {}),
