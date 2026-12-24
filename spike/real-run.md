@@ -73,3 +73,26 @@ Each has its own fix ticket that blocks the ticket of this run. All five fixes a
 3. **Fixed (after run 2).** unpoll-gcal could not run from a settings file. `create()` needs a Calendar client object with `events.list`, which JSON cannot give, so `unpoll run` with the package named in a settings file stops with a settings error. Expected: like Gmail, an `oauth` setting (client id, with the refresh token and secret from the environment) builds the client.
 4. **Fixed (after run 2).** A poll-only unpoll-gcal still took pushes. With no `address`, the source still has `parse()` and `toInputs()`. So `unpoll doctor` fails "a source takes pushes and no token is set", `unpoll run` needs `UNPOLL_TOKEN` and opens a push listener it never uses, and the kit fails "parse() reads a valid push". Expected: with no `address`, the source has no `parse()` or `toInputs()`, as the Gmail source has none without its push settings.
 5. **Fixed (after run 2).** unpoll-gcal named no sender, so a Calendar flood was never bounded. 300 events from one organizer went through whole. Expected: each event gives the organizer's (or else the creator's) address as `sender`, so `senderLimit` caps it.
+
+## Contacts run
+
+**Date.** 2026-12-23, times in UTC offsets from the start of each case. Poll interval 15 s.
+
+**Grant.** A test account, `contacts.readonly` and `contacts` (the second only to make and delete the throwaway contacts). unpoll-gcontacts read only; the harness made the writes.
+
+**Route.** `unpoll run` from this repository, unpoll-gcontacts started from a settings file alone: `oauth.clientId`, with the refresh token and client secret in the environment. A local forwarder in front of `people.googleapis.com` counted each read and its status; it kept no body. The account held 5 contacts before and after the run. The only writes were 4 throwaway contacts (1 + 3), all deleted; no contact of the account was changed.
+
+| Case | What was done | Result |
+|---|---|---|
+| Cold first run | Empty state folder, settings file only. | State saved **0.4 s** after start, mode 600, 5 contacts held, 1 full read. **0 events**, also after 2 more polls (2 incremental reads, all 200). |
+| Create | One throwaway contact made. | **1 event**, 10.7 s later (one poll interval). No repeat in the next 2 polls. |
+| Update | The same contact's name changed. | **1 event**, 25.4 s later. No repeat in the next 2 polls. |
+| Delete | The same contact deleted. | **1 event** with `deleted: true`, 10.1 s later. No repeat. Totals: 3 events, 3 distinct. |
+| Sync token Google does not accept | Run stopped, saved token replaced with a made-up one, run started. Same answer to an empty and a short token, asked directly. | Google answered **400 `INVALID_ARGUMENT`** ("Request contains an invalid argument."): no `EXPIRED_SYNC_TOKEN`, no 410. Before the fix (defect 1) every poll failed with that 400 and the source never recovered (4 failed reads in 50 s). After it: 1 refused read, then **1 full read (200) with 0 events**, 5 contacts held, then incremental reads (200). |
+| Truly expired token | Not run. | Google expires a token only after about 7 days, so none could be made in a run. The 400 `EXPIRED_SYNC_TOKEN` and 410 paths rest on the fake and the documented answer, as before. |
+| Kill during delivery | 3 throwaway contacts made; the deliver command held for 20 s; `SIGKILL` after the first delivery; restart. | The restart delivered the rest at once: **4 deliveries, 3 distinct** (one repeated, as at-least-once delivery allows). Then the 3 contacts deleted: **3 delete events**. |
+| Idle memory | Resident memory every 30 s, idle, 5 minutes. | **47 to 58 MB** (57.1, 57.7, 57.9, 51.5, 54.3, 51.9, 54.5, 54.9, 52.9, 47.3). 3 events held. |
+
+## Contacts defects
+
+1. **Fixed here, with tests.** A sync token that Google does not accept at all (damaged or made up) is answered **400 `INVALID_ARGUMENT`**, which unpoll-gcontacts did not take for an expired token. Every poll failed with that 400 and never made the full read. Now the client names that reason and the sync takes it as a refused token: one full read, no event for unchanged contacts. A 400 on the full read too is an error, not a loop of full reads. Tests: `gcontacts.test.mjs` (2) and `client.test.mjs` (1).

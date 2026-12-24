@@ -11,6 +11,7 @@ const QUOTA = /RATE_LIMIT_EXCEEDED|RESOURCE_EXHAUSTED|rateLimitExceeded|userRate
 // answer: the `code` is the HTTP status, with these cases:
 //   401 twice (the second read with a fresh token), and 403 that is no quota answer   code "auth" (a sign-in or permission error)
 //   400 holding EXPIRED_SYNC_TOKEN         code 400, reason "EXPIRED_SYNC_TOKEN"
+//   400 holding INVALID_ARGUMENT           code 400, reason "INVALID_ARGUMENT" (what Google answers to a sync token it does not accept at all)
 //   429, and 403 that is a quota answer    code 429, retryAfterMs from Retry-After
 export function createPeopleClient({ fetch = globalThis.fetch, getAccessToken, base = PEOPLE_BASE } = {}) {
   if (typeof getAccessToken !== "function") throw new TypeError("getAccessToken must be a function");
@@ -47,8 +48,8 @@ async function failure(res) {
     const retryAfterMs = Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
     return Object.assign(new Error("Contacts asked for fewer reads (429)"), { code: 429, transient: true, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) });
   }
-  const expired = res.status === 400 && body.includes("EXPIRED_SYNC_TOKEN");
-  return Object.assign(new Error(`Contacts answered ${res.status}`), { code: res.status, ...(expired ? { reason: "EXPIRED_SYNC_TOKEN" } : {}) });
+  const reason = res.status !== 400 ? undefined : body.includes("EXPIRED_SYNC_TOKEN") ? "EXPIRED_SYNC_TOKEN" : body.includes("INVALID_ARGUMENT") ? "INVALID_ARGUMENT" : undefined;
+  return Object.assign(new Error(`Contacts answered ${res.status}`), { code: res.status, ...(reason ? { reason } : {}) });
 }
 
 // getAccessToken from an OAuth refresh token (the refresh itself is the core's, unpoll/auth), against Google's token endpoint.

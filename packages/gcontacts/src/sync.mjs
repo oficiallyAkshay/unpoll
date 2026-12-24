@@ -8,6 +8,13 @@ export function isSyncTokenGone(err) {
   return /EXPIRED_SYNC_TOKEN/.test(`${err?.reason ?? ""} ${err?.message ?? ""}`);
 }
 
+// A sync token Google does not accept at all (a damaged or made-up one) is a 400
+// INVALID_ARGUMENT, with no EXPIRED_SYNC_TOKEN. Asked with a token, that answer means
+// the same: one full read. If the full read is refused too, its error goes up.
+function isSyncTokenRefused(err) {
+  return isSyncTokenGone(err) || (err?.code === 400 && err?.reason === "INVALID_ARGUMENT");
+}
+
 const defaultSleep = (ms, signal) =>
   new Promise((resolve, reject) => {
     const timer = setTimeout(resolve, ms);
@@ -132,7 +139,7 @@ export async function syncContacts({ client, state, personFields, save, now, sle
     await commit({ items, syncToken: nextSyncToken ?? state.syncToken });
     return "incremental";
   } catch (err) {
-    if (!isSyncTokenGone(err)) throw err;
+    if (!isSyncTokenRefused(err)) throw err;
     return full();
   }
 }
