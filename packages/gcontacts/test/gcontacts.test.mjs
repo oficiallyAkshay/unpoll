@@ -130,6 +130,32 @@ test("EXPIRED_SYNC_TOKEN in a 400 starts the full read, which reports changed et
   assert.deepEqual(diff(first, await source.poll()), { created: [], updated: ["people/c2", "people/c3"], deleted: ["people/c4"] });
 });
 
+test("a sync token Google refuses with 400 INVALID_ARGUMENT gives one full read with no change, not an error on every poll", async () => {
+  let n = 0;
+  const { source, client } = await setup({
+    list: ({ syncToken }) => {
+      n += 1;
+      if (syncToken) throw Object.assign(new Error("Contacts answered 400"), { code: 400, reason: "INVALID_ARGUMENT" });
+      return { data: { connections: [person(1, "e1"), person(2, "e1")], nextSyncToken: `s${n}` } };
+    },
+  });
+  const first = await source.poll();
+  const second = await source.poll();
+  assert.deepEqual(diff(first, second), { created: [], updated: [], deleted: [] });
+  assert.equal(client.calls.length, 3);
+  assert.equal(client.calls.at(-1).syncToken, undefined);
+});
+
+test("a 400 INVALID_ARGUMENT on the full read too is an error, with no loop of full reads", async () => {
+  const { source, client } = await setup({
+    list: () => {
+      throw Object.assign(new Error("Contacts answered 400"), { code: 400, reason: "INVALID_ARGUMENT" });
+    },
+  });
+  await assert.rejects(source.poll(), { code: 400 });
+  assert.equal(client.calls.length, 1);
+});
+
 test("a message that names EXPIRED_SYNC_TOKEN counts as an expired token", async () => {
   let n = 0;
   const { source, client } = await setup({

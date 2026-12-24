@@ -55,6 +55,12 @@ test("a 410, and a 400 that names EXPIRED_SYNC_TOKEN, say the token is gone; oth
   await assert.rejects(c.people.connections.list({}), { code: 503 });
 });
 
+test("a 400 INVALID_ARGUMENT is told by its reason, as Google answers a sync token it does not accept", async () => {
+  const body = JSON.stringify({ error: { code: 400, message: "Request contains an invalid argument.", status: "INVALID_ARGUMENT" } });
+  const { client: c } = client([{ status: 400, body }]);
+  await assert.rejects(c.people.connections.list({}), { code: 400, reason: "INVALID_ARGUMENT" });
+});
+
 test("the access token is fetched once and kept until shortly before it expires; a refused refresh token is auth", async () => {
   const { fetch, calls } = fakeFetch([{ body: { access_token: "a1", expires_in: 3600 } }, { body: { access_token: "a2", expires_in: 3600 } }, { status: 400, body: {} }, { status: 503, body: {} }]);
   let nowMs = 0;
