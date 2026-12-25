@@ -63,7 +63,7 @@ export async function refreshTokens({ refreshToken, fetch, clock, ...client }) {
 // of the refresh token (400 or 401) is a sign-in error (code "auth", not
 // transient), so unpoll stops with exit 4; any other failure carries the HTTP
 // status as its code and is tried again at the next poll. The adapters share it.
-export function refreshingToken({ clientId, clientSecret, refreshToken, tokenUrl, fetch = globalThis.fetch, now = () => Date.now(), skewMs = 60000 }) {
+export function refreshingToken({ clientId, clientSecret, refreshToken, tokenUrl = GOOGLE_TOKEN_URL, fetch = globalThis.fetch, now = () => Date.now(), skewMs = 60000 }) {
   let held = null;
   let inflight = null;
 

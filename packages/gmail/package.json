@@ -26,9 +26,9 @@
     "test": "node --test"
   },
   "peerDependencies": {
-    "unpoll": "0.0.0 || ^1"
+    "unpoll": "^0.1.0 || ^1"
   },
   "devDependencies": {
-    "unpoll": "0.0.0 || ^1"
+    "unpoll": "^0.1.0 || ^1"
   }
 }

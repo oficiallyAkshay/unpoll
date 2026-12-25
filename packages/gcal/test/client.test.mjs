@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { create } from "../src/index.mjs";
-import { createCalendarClient, refreshingToken } from "../src/client.mjs";
+import { createCalendarClient } from "../src/client.mjs";
+import { refreshingToken } from "unpoll/auth";
 import { HOSTS } from "../src/constants.mjs";
 
 // A fetch that records each request and answers from a list of { status, body }.
