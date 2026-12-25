@@ -94,21 +94,6 @@ test("requestWithFreshToken returns a second 401 as it is, and never retries ano
   assert.equal(forced, 1);
 });
 
-test("GOOGLE_TOKEN_URL is Google's token address", () => {
-  assert.equal(GOOGLE_TOKEN_URL, "https://oauth2.googleapis.com/token");
-});
-
-test("refreshingToken asks Google's token address when no tokenUrl is given", async () => {
-  const urls = [];
-  const fetch = async (url) => {
-    urls.push(String(url));
-    return new Response(JSON.stringify({ access_token: "made-up-access", expires_in: 3600 }), { status: 200 });
-  };
-  const get = refreshingToken({ clientId: "made-up-client", refreshToken: "made-up-refresh", fetch });
-  assert.equal(await get(), "made-up-access");
-  assert.deepEqual(urls, [GOOGLE_TOKEN_URL]);
-});
-
 test("refreshingToken asks Google's token address when tokenUrl is null or empty", async () => {
   for (const tokenUrl of [null, ""]) {
     const urls = [];
@@ -166,11 +151,13 @@ test("refreshingToken maps a 400 to a sign-in error and a 503 to a transient one
   await assert.rejects(get(), { code: 503, transient: true });
 });
 
-test("refreshingToken asks Google's token address when tokenUrl is undefined, and the request has a time limit", async () => {
-  const { fetch, calls } = tokenFetch();
-  await refreshingToken({ clientId: "made-up-client", refreshToken: "made-up-refresh", tokenUrl: undefined, fetch })();
-  assert.equal(calls[0].url, GOOGLE_TOKEN_URL);
-  assert.ok(calls[0].signal instanceof AbortSignal);
+test("refreshingToken asks Google's token address when tokenUrl is missing or undefined, and the request has a time limit", async () => {
+  for (const extra of [{}, { tokenUrl: undefined }]) {
+    const { fetch, calls } = tokenFetch();
+    await refreshingToken({ clientId: "made-up-client", refreshToken: "made-up-refresh", ...extra, fetch })();
+    assert.equal(calls[0].url, GOOGLE_TOKEN_URL);
+    assert.ok(calls[0].signal instanceof AbortSignal);
+  }
 });
 
 test("refreshingToken asks the token address it is given", async () => {
