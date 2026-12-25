@@ -18,7 +18,7 @@ function clientFromSettings({ oauth, apiBase, tokenUrl, env }) {
   const { refreshTokenEnv = "GCONTACTS_REFRESH_TOKEN", clientSecretEnv = "GCONTACTS_CLIENT_SECRET" } = oauth;
   const refreshToken = env[refreshTokenEnv];
   if (!text(refreshToken)) throw new TypeError(`the environment variable ${refreshTokenEnv} must hold the refresh token`);
-  const getAccessToken = refreshingToken({ clientId: oauth.clientId, clientSecret: env[clientSecretEnv], refreshToken, ...(tokenUrl ? { tokenUrl } : {}) });
+  const getAccessToken = refreshingToken({ clientId: oauth.clientId, clientSecret: env[clientSecretEnv], refreshToken, tokenUrl });
   return createPeopleClient({ getAccessToken, ...(apiBase ? { base: apiBase } : {}) });
 }
 

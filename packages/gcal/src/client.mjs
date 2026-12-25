@@ -38,5 +38,3 @@ export function createCalendarClient({ fetch = globalThis.fetch, getAccessToken,
     },
   };
 }
-
-// getAccessToken from an OAuth refresh token (the refresh itself is the core's, unpoll/auth), against Google's token endpoint.
