@@ -82,6 +82,7 @@ test('every named test exists at the recorded packed commit', (t) => {
   try {
     probe = execFileSync('git', ['cat-file', '-t', commit], { cwd: new URL('.', root), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch {}
+  if (probe !== 'commit' && process.env.CI) assert.fail(`packed commit ${commit} is not in this checkout: CI must fetch full history (fetch-depth: 0)`);
   if (probe !== 'commit') return t.skip(`packed commit ${commit} is not in this checkout (shallow clone?)`);
   const tb = tables();
   for (const reader of Object.keys(RULES)) {
