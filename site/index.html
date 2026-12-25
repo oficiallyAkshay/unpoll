@@ -436,7 +436,7 @@ h2{margin:0 0 10px;font-weight:800;font-size:clamp(26px,2.8vw,38px);line-height:
   function post(m){try{frame.contentWindow.postMessage(m,'*')}catch(e){}}
   var jobName='watch';
   function view(name){current=name;var v=Object.assign({},V[name]),m;
-    if(name==='jobs'){if(mobile()){v.sx=0;v.sy=.58;v.zoom=1.3}m={view:v,auto:false,job:jobName,show:-1,hi:false,snap:true}}
+    if(name==='jobs'){if(mobile()){v.sx=0;v.sy=.5;v.zoom=1.3}m={view:v,auto:false,job:jobName,show:-1,hi:false,snap:true}}
     else{if(mobile())Object.assign(v,M[name]);m={view:v,auto:name!=='try'&&name!=='jobs',hi:name==='hero',job:null};if(name==='try'){m.show=showLane;m.snap=true}else m.show=-1}
     if(!ready){pending=m;return}post(m)}
   // the poster stays until the machine has drawn its first frame (it sets its title to ready)
