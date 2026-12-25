@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createPeopleClient, refreshingToken } from "../src/client.mjs";
+import { createPeopleClient } from "../src/client.mjs";
+import { refreshingToken } from "unpoll/auth";
 import { HOSTS } from "../src/constants.mjs";
 
 function fakeFetch(answers) {

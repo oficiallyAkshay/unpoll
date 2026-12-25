@@ -1,4 +1,4 @@
-import { GOOGLE_TOKEN_URL, refreshingToken as refreshWith, requestWithFreshToken } from "unpoll/auth";
+import { requestWithFreshToken } from "unpoll/auth";
 import { HOSTS } from "./constants.mjs";
 
 const PEOPLE_BASE = `${HOSTS.find((h) => h.includes("people.googleapis.com"))}/v1`;
@@ -53,4 +53,3 @@ async function failure(res) {
 }
 
 // getAccessToken from an OAuth refresh token (the refresh itself is the core's, unpoll/auth), against Google's token endpoint.
-export const refreshingToken = (options) => refreshWith({ ...options, tokenUrl: options.tokenUrl ?? GOOGLE_TOKEN_URL });
