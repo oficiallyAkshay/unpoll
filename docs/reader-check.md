@@ -1,8 +1,8 @@
 # Reader check
 
-Packed commit: `634edd6be29b46e9389760c973f1178202d5f397`
+Packed commit: `7d94710b69c889b957f137ac9614dc19009c7570`
 
-Both readers were packed at that commit (`npm pack`), installed from the packed files into an empty folder together with the packed core, and loaded (`create` and `apiVersion` present). Each test name below was run on the same commit with `node --test` on its test file: iMessage 31 of 31, WhatsApp 25 of 25 (counts include the two tests added here). Each new test was seen to fail when its code was broken by hand. A test named in this file must exist: `test/reader-check.test.mjs` fails when one is missing.
+Both readers and the core were packed at that commit (`npm pack`), installed from the packed files into an empty folder, and loaded (`create` and `apiVersion` present). Each reader's test file was then run with `node --test` in that folder, against the packed core and the packed reader source: iMessage 31 of 31, WhatsApp 25 of 25. Each new test was seen to fail when its code was broken by hand. A test named in this file must exist: `test/reader-check.test.mjs` fails when one is missing.
 
 Not checked: a real store, a release and the seven-day run (out of scope).
 
