@@ -89,7 +89,6 @@ test("unpoll run with this package named in a settings file delivers a new calen
     config: composeConfig({ file: await readConfigFile(file) }),
     deliver: host.deliver,
     baseDir: dir,
-    token: "made-up-push-token",
   });
   t.after(() => run.stop());
 
@@ -108,6 +107,23 @@ test("unpoll run with this package named in a settings file delivers a new calen
   assert.equal(event.data.eventId, "e1");
   assert.equal(calendar.calls.token, 1);
   assert.equal(calendar.calls.unauthorised, 0);
+
+  // The same settings with an address take pushes, so a run with no token is refused.
+  const pushing = await settingsFile(t, {
+    account: "work",
+    oauth: { clientId: "made-up-client", refreshTokenEnv: TOKEN_ENV },
+    apiBase: calendar.apiBase,
+    tokenUrl: calendar.tokenUrl,
+    address: "https://example.org/hooks/gcal",
+  });
+  await assert.rejects(
+    startUnpoll({
+      config: composeConfig({ file: await readConfigFile(pushing.file) }),
+      deliver: createFakeHost().deliver,
+      baseDir: pushing.dir,
+    }),
+    /a token is needed to trust them/,
+  );
 });
 
 test("unpoll doctor names the missing refresh token variable", async (t) => {
