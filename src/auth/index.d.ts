@@ -6,7 +6,7 @@ export interface RefreshingTokenOptions {
   clientSecret?: string;
   refreshToken: string;
   /** The token address; Google's when left out. */
-  tokenUrl?: string;
+  tokenUrl?: string | null;
   fetch?: typeof fetch;
   now?: () => number;
   /** Milliseconds before expiry at which the access token is renewed (default 60000). */

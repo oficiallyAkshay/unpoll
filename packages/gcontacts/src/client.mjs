@@ -51,5 +51,3 @@ async function failure(res) {
   const reason = res.status !== 400 ? undefined : body.includes("EXPIRED_SYNC_TOKEN") ? "EXPIRED_SYNC_TOKEN" : body.includes("INVALID_ARGUMENT") ? "INVALID_ARGUMENT" : undefined;
   return Object.assign(new Error(`Contacts answered ${res.status}`), { code: res.status, ...(reason ? { reason } : {}) });
 }
-
-// getAccessToken from an OAuth refresh token (the refresh itself is the core's, unpoll/auth), against Google's token endpoint.
