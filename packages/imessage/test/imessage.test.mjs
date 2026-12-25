@@ -417,12 +417,10 @@ test("the package has no dependency to install", () => {
   assert.deepEqual(Object.keys(pkg.peerDependencies ?? {}), ["unpoll"]);
 });
 
-test("the package is in the root workspaces, has no dependency and is under 100 KB packed", () => {
+test("the package is in the root workspaces and is under 100 KB packed", () => {
   const dir = new URL("..", import.meta.url).pathname;
   const root = JSON.parse(readFileSync(join(dir, "..", "..", "package.json"), "utf8"));
   assert.ok(root.workspaces.includes("packages/imessage"));
-  const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
-  assert.equal(pkg.dependencies, undefined);
   const [packed] = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json"], { cwd: dir, encoding: "utf8" }));
   assert.ok(packed.size < 100 * 1024, `packed size ${packed.size}`);
 });
