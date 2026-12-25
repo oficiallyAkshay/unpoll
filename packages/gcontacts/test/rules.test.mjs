@@ -4,7 +4,7 @@ import { chmod, mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as gcontacts from "../src/index.mjs";
-import { refreshingToken } from "../src/client.mjs";
+import { refreshingToken } from "unpoll/auth";
 import { createFileStore } from "unpoll";
 import { addressBook, person, PLANTED, PLANTED_NUMBER, setup } from "./helpers.mjs";
 

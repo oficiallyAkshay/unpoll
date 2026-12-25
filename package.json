@@ -1,6 +1,6 @@
 {
   "name": "unpoll",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Keeps a personal tool's change feeds alive and delivers each change to an agent as one event shape.",
   "license": "MIT",
   "repository": {

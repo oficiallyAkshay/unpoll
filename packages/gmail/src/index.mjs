@@ -1,5 +1,6 @@
+import { refreshingToken } from "unpoll/auth";
 import { addressOf, checkDmarc, findHeader } from "./dmarc.mjs";
-import { createGmailClient, refreshingToken } from "./client.mjs";
+import { createGmailClient } from "./client.mjs";
 import { MAX_MESSAGES, dedupKeyFor, isGone, readAfter } from "./cursor.mjs";
 import { CodedError, isForAccount, parseEnvelope, requirePushSettings, verifyPush } from "./push.mjs";
 import { decideWatchRenewal } from "./watch.mjs";

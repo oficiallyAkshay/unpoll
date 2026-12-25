@@ -1,4 +1,4 @@
-import { GOOGLE_TOKEN_URL, refreshingToken as refreshWith, requestWithFreshToken } from "unpoll/auth";
+import { requestWithFreshToken } from "unpoll/auth";
 import { HOSTS } from "./constants.mjs";
 
 const GMAIL_BASE = `${HOSTS.find((h) => h.includes("gmail.googleapis.com"))}/gmail/v1/users/me`;
@@ -44,4 +44,3 @@ export function createGmailClient({ fetch = globalThis.fetch, getAccessToken, ba
 }
 
 // getAccessToken from an OAuth refresh token (the refresh itself is the core's, unpoll/auth), against Google's token endpoint.
-export const refreshingToken = (options) => refreshWith({ ...options, tokenUrl: options.tokenUrl ?? GOOGLE_TOKEN_URL });
