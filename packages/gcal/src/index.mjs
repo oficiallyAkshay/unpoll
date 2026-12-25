@@ -1,7 +1,8 @@
+import { refreshingToken } from "unpoll/auth";
 import { createFileStore, createMemoryStore } from "unpoll";
 import { randomUUID as systemUuid } from "node:crypto";
 import { ensureChannel, isChannelDead, newChannelToken, stopRetired } from "./channel.mjs";
-import { createCalendarClient, refreshingToken } from "./client.mjs";
+import { createCalendarClient } from "./client.mjs";
 import { describeHeadersForLog, findChannel, parseChannelHeaders, redactor } from "./push.mjs";
 import { feedId, hashToken, splitFeedId, syncCalendar } from "./sync.mjs";
 

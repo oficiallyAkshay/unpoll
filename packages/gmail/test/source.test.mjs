@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ACCEPT_FILTERS, DEFAULT_ACCEPT_FILTER, apiVersion, create, messageToInput } from "../src/index.mjs";
-import { createGmailClient, refreshingToken } from "../src/client.mjs";
+import { createGmailClient } from "../src/client.mjs";
+import { refreshingToken } from "unpoll/auth";
 import { added, addr, fakeClient, gmailError, message } from "./helpers.mjs";
 
 const base = (extra = {}) => ({

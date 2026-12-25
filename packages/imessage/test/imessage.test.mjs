@@ -1,4 +1,5 @@
 import test from "node:test";
+import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -415,3 +416,30 @@ test("the package has no dependency to install", () => {
   assert.equal(pkg.dependencies, undefined);
   assert.deepEqual(Object.keys(pkg.peerDependencies ?? {}), ["unpoll"]);
 });
+
+test("the package is in the root workspaces, has no dependency and is under 100 KB packed", () => {
+  const dir = new URL("..", import.meta.url).pathname;
+  const root = JSON.parse(readFileSync(join(dir, "..", "..", "package.json"), "utf8"));
+  assert.ok(root.workspaces.includes("packages/imessage"));
+  const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+  assert.equal(pkg.dependencies, undefined);
+  const [packed] = JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json"], { cwd: dir, encoding: "utf8" }));
+  assert.ok(packed.size < 100 * 1024, `packed size ${packed.size}`);
+});
+
+test(
+  "the cursor moves only after delivery succeeded",
+  withStore(async (store, open) => {
+    const source = open();
+    const start = await source.startCursor();
+    const before = JSON.stringify(start);
+    store.add({ text: "one" });
+    const first = await source.readAfter(start);
+    assert.equal(JSON.stringify(start), before, "a read changed the cursor it was given");
+    // Delivery failed: the host never saved first.cursor, so it asks again from the old cursor.
+    store.clock.advance(1000);
+    const again = await source.readAfter(start);
+    assert.deepEqual(again.inputs.map((i) => i.dedupkey), first.inputs.map((i) => i.dedupkey));
+    assert.notEqual(JSON.stringify(first.cursor), before, "the cursor given back is the new one");
+  }),
+);

@@ -1,5 +1,6 @@
+import { refreshingToken } from "unpoll/auth";
 import { createFileStore, createMemoryStore } from "unpoll";
-import { createPeopleClient, refreshingToken } from "./client.mjs";
+import { createPeopleClient } from "./client.mjs";
 import { DEFAULT_PERSON_FIELDS, MAX_READS_PER_MINUTE } from "./constants.mjs";
 import { createLimiter, syncContacts } from "./sync.mjs";
 
