@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 
 const root = new URL('..', import.meta.url);
 const doc = readFileSync(new URL('docs/reader-check.md', root), 'utf8');
@@ -58,4 +59,40 @@ test('the reader check fails when a row names a test that does not exist', () =>
   const names = testNames('packages/whatsapp/test/whatsapp.test.mjs');
   assert.equal(exists('a test nobody wrote', names), false);
   assert.equal(exists('every event kind is named once', names), true);
+});
+
+// A named test must exist at the recorded packed commit too, not only at HEAD.
+function gitShow(commit, file) {
+  try {
+    return execFileSync('git', ['show', `${commit}:${file}`], { cwd: new URL('.', root), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 });
+  } catch {
+    return null;
+  }
+}
+
+export function namesAtCommit(commit, file) {
+  const text = gitShow(commit, file);
+  if (text === null) return null;
+  return [...text.matchAll(/\btest\(\s*(["`])((?:\\.|(?!\1).)*)\1/gs)].map((m) => m[2]);
+}
+
+test('every named test exists at the recorded packed commit', (t) => {
+  const commit = doc.match(/^Packed commit: `([0-9a-f]{40})`$/m)[1];
+  let probe = null;
+  try {
+    probe = execFileSync('git', ['cat-file', '-t', commit], { cwd: new URL('.', root), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {}
+  if (probe !== 'commit') return t.skip(`packed commit ${commit} is not in this checkout (shallow clone?)`);
+  const tb = tables();
+  for (const reader of Object.keys(RULES)) {
+    const names = namesAtCommit(commit, `packages/${reader}/test/${reader}.test.mjs`);
+    assert.ok(names, `${reader}: no test file at ${commit}`);
+    for (const row of tb[reader]) for (const name of row.tests) assert.ok(exists(name, names), `${reader} rule ${row.rule}: no test named "${name}" at ${commit}`);
+  }
+});
+
+test('the packed-commit check fails for a commit that lacks a named test', () => {
+  const names = namesAtCommit('634edd6be29b46e9389760c973f1178202d5f397', 'packages/imessage/test/imessage.test.mjs');
+  if (names === null) return; // old commit not in this checkout
+  assert.equal(exists('the cursor moves only after delivery succeeded', names), false);
 });
