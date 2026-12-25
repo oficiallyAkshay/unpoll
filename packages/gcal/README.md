@@ -39,7 +39,7 @@ Name the package in unpoll's settings file. Authorise the account once with the 
 }
 ```
 
-Then set `GCAL_REFRESH_TOKEN` (and `GCAL_CLIENT_SECRET`, if any) and `UNPOLL_TOKEN` (unpoll asks for it because this source can take pushes), and run `unpoll run --config settings.json --deliver-command ./handle-event`. Each new or changed event reaches your command as one event within one poll interval. The client built from `oauth` calls only `https://www.googleapis.com` and `https://oauth2.googleapis.com`.
+Then set `GCAL_REFRESH_TOKEN` (and `GCAL_CLIENT_SECRET`, if any), and run `unpoll run --config settings.json --deliver-command ./handle-event`. Each new or changed event reaches your command as one event within one poll interval. The client built from `oauth` calls only `https://www.googleapis.com` and `https://oauth2.googleapis.com`. Set `UNPOLL_TOKEN` only when `address` is set, because only then does the source take pushes.
 
 | Option | Meaning |
 |---|---|
