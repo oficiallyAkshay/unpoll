@@ -5,7 +5,7 @@ The iMessage source for unpoll. It reads the Messages store (`chat.db`) on a Mac
 ## Use
 
 ```json
-{ "name": "imessage", "module": "unpoll-imessage", "pollIntervalMs": 1000, "options": { "backfillDays": 1 } }
+{ "name": "imessage", "instance": "main", "module": "unpoll-imessage", "pollIntervalMs": 1000, "options": { "backfillDays": 1 } }
 ```
 
 The program that runs unpoll needs Full Disk Access (System Settings, Privacy & Security). Without it, `create()` throws an error with `code: "auth"`. A store that is not at the path throws `code: "config"`.

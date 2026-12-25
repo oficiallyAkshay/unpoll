@@ -84,7 +84,7 @@ test("unpoll run with this package named in a settings file delivers a new calen
     tokenUrl: calendar.tokenUrl,
   });
   const host = createFakeHost();
-  // The source can take pushes, so unpoll asks for the push token (UNPOLL_TOKEN in a real run).
+  // No address is set, so the source takes no pushes and the run needs no push token.
   const run = await startUnpoll({
     config: composeConfig({ file: await readConfigFile(file) }),
     deliver: host.deliver,
