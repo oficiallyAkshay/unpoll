@@ -1,11 +1,65 @@
 {
   "pathAllow": [
-    { "glob": "site/favicon.ico", "rules": ["disallowed-file", "binary-file"], "reason": "the site's own favicon, a small icon file" },
-    { "glob": "site/machine/models/conveyor-corner.glb", "rules": ["disallowed-file", "binary-file"], "reason": "a 3D model the site machine scene loads" },
-    { "glob": "site/machine/models/conveyor-sides-cross.glb", "rules": ["disallowed-file", "binary-file"], "reason": "a 3D model the site machine scene loads" },
-    { "glob": "site/machine/models/conveyor-sides.glb", "rules": ["disallowed-file", "binary-file"], "reason": "a 3D model the site machine scene loads" },
-    { "glob": "site/machine/models/structure-medium.glb", "rules": ["disallowed-file", "binary-file"], "reason": "a 3D model the site machine scene loads" },
-    { "glob": "service/unpoll.plist", "rules": ["disallowed-file"], "reason": "the macOS service template users copy to run unpoll" },
-    { "glob": "service/unpoll.service", "rules": ["disallowed-file"], "reason": "the systemd service template users copy to run unpoll" }
+    {
+      "glob": "site/favicon.ico",
+      "rules": [
+        "disallowed-file",
+        "binary-file"
+      ],
+      "reason": "the site's own favicon, a small icon file"
+    },
+    {
+      "glob": "site/machine/models/conveyor-corner.glb",
+      "rules": [
+        "disallowed-file",
+        "binary-file"
+      ],
+      "reason": "a 3D model the site machine scene loads"
+    },
+    {
+      "glob": "site/machine/models/conveyor-sides-cross.glb",
+      "rules": [
+        "disallowed-file",
+        "binary-file"
+      ],
+      "reason": "a 3D model the site machine scene loads"
+    },
+    {
+      "glob": "site/machine/models/conveyor-sides.glb",
+      "rules": [
+        "disallowed-file",
+        "binary-file"
+      ],
+      "reason": "a 3D model the site machine scene loads"
+    },
+    {
+      "glob": "site/machine/models/structure-medium.glb",
+      "rules": [
+        "disallowed-file",
+        "binary-file"
+      ],
+      "reason": "a 3D model the site machine scene loads"
+    },
+    {
+      "glob": "service/unpoll.plist",
+      "rules": [
+        "disallowed-file"
+      ],
+      "reason": "the macOS service template users copy to run unpoll"
+    },
+    {
+      "glob": "service/unpoll.service",
+      "rules": [
+        "disallowed-file"
+      ],
+      "reason": "the systemd service template users copy to run unpoll"
+    },
+    {
+      "glob": ".attw.json",
+      "rules": [
+        "disallowed-file"
+      ],
+      "reason": "the config file of the type-check tool that CI runs on each package"
+    }
   ]
 }
