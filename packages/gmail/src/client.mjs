@@ -42,5 +42,3 @@ export function createGmailClient({ fetch = globalThis.fetch, getAccessToken, ba
     watch: ({ topicName }) => call("/watch", { method: "POST", body: { topicName, labelIds: ["INBOX"], labelFilterBehavior: "include" } }),
   };
 }
-
-// getAccessToken from an OAuth refresh token (the refresh itself is the core's, unpoll/auth), against Google's token endpoint.

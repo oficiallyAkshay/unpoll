@@ -109,3 +109,17 @@ test("refreshingToken asks Google's token address when no tokenUrl is given", as
   assert.equal(await get(), "made-up-access");
   assert.deepEqual(urls, [GOOGLE_TOKEN_URL]);
 });
+
+test("refreshingToken asks Google's token address when tokenUrl is null or empty", async () => {
+  const { refreshingToken } = await import("../src/auth/index.mjs");
+  for (const tokenUrl of [null, ""]) {
+    const urls = [];
+    const fetch = async (url) => {
+      urls.push(String(url));
+      return new Response(JSON.stringify({ access_token: "made-up-access", expires_in: 3600 }), { status: 200 });
+    };
+    const get = refreshingToken({ clientId: "made-up-client", refreshToken: "made-up-refresh", tokenUrl, fetch });
+    await get();
+    assert.deepEqual(urls, [GOOGLE_TOKEN_URL]);
+  }
+});
