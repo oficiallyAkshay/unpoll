@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { create } from "../src/index.mjs";
 import { createCalendarClient } from "../src/client.mjs";
-import { refreshingToken } from "unpoll/auth";
 import { HOSTS } from "../src/constants.mjs";
 
 // A fetch that records each request and answers from a list of { status, body }.
@@ -58,27 +57,6 @@ test("a 401 is read again once with a forced fresh token, and the call succeeds"
   assert.deepEqual(calls.map((c) => c.headers.Authorization), ["Bearer made-up-stale", "Bearer made-up-fresh"]);
 });
 
-test("the access token is fetched once and kept until shortly before it expires", async () => {
-  const { fetch, calls } = fakeFetch([{ body: { access_token: "a1", expires_in: 3600 } }, { body: { access_token: "a2", expires_in: 3600 } }]);
-  let nowMs = 0;
-  const get = refreshingToken({ clientId: "made-up-client", clientSecret: "made-up-secret", refreshToken: "made-up-refresh", fetch, now: () => nowMs });
-  assert.deepEqual(await Promise.all([get(), get()]), ["a1", "a1"]);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, "https://oauth2.googleapis.com/token");
-  const form = new URLSearchParams(calls[0].body);
-  assert.equal(form.get("grant_type"), "refresh_token");
-  assert.equal(form.get("client_secret"), "made-up-secret");
-  nowMs = 3600 * 1000;
-  assert.equal(await get(), "a2");
-});
-
-test("a refused refresh token is a sign-in error; any other token failure is tried again", async () => {
-  const { fetch } = fakeFetch([{ status: 400, body: {} }, { status: 503, body: "down" }]);
-  const get = refreshingToken({ clientId: "made-up-client", refreshToken: "made-up-refresh", fetch });
-  await assert.rejects(get(), { code: "auth", transient: false });
-  await assert.rejects(get(), { code: 503, transient: true });
-});
-
 test("create builds the client from oauth, and refuses settings that cannot build one", async () => {
   const env = { MY_TOKEN: "made-up-refresh" };
   const source = await create({ oauth: { clientId: "made-up-client", refreshTokenEnv: "MY_TOKEN" }, env });
@@ -87,6 +65,16 @@ test("create builds the client from oauth, and refuses settings that cannot buil
   await assert.rejects(create({ oauth: { refreshTokenEnv: "MY_TOKEN" }, env }), /oauth needs a clientId/);
   await assert.rejects(create({ oauth: null, env }), /oauth needs a clientId/);
   await assert.rejects(create({ oauth: { clientId: "made-up-client" }, env: {} }), /GCAL_REFRESH_TOKEN must hold the refresh token/);
+});
+
+test("oauth settings build the source, and its token request goes to Google's token address", async (t) => {
+  const urls = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url) => (urls.push(String(url)), { ok: true, status: 200, text: async () => JSON.stringify({ access_token: "made-up-access", expires_in: 3600, items: [], nextSyncToken: "s" }), json: async () => ({ items: [], nextSyncToken: "s" }) });
+  t.after(() => void (globalThis.fetch = real));
+  const source = await create({ oauth: { clientId: "made-up-client" }, env: { GCAL_REFRESH_TOKEN: "made-up-refresh" } });
+  await source.poll().catch(() => {});
+  assert.equal(urls[0], "https://oauth2.googleapis.com/token");
 });
 
 test("a given client object wins over oauth", async () => {

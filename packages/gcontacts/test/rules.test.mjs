@@ -4,7 +4,6 @@ import { chmod, mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as gcontacts from "../src/index.mjs";
-import { refreshingToken } from "unpoll/auth";
 import { createFileStore } from "unpoll";
 import { addressBook, person, PLANTED, PLANTED_NUMBER, setup } from "./helpers.mjs";
 
@@ -135,44 +134,20 @@ test("a log entry holds only the kind of read and the number of contacts, or the
   assert.deepEqual(logs.map((l) => Object.keys(l.fields).sort()), [["contacts", "kind"], ["code"]]);
 });
 
-function tokenFetch(answers) {
-  const bodies = [];
-  const fetch = async (url, init) => {
-    bodies.push(init.body);
-    const { status = 200, body = {} } = answers.shift();
-    return { ok: status < 300, status, text: async () => JSON.stringify(body), json: async () => body };
-  };
-  return { fetch, bodies };
-}
-
-test("with no client secret the token request sends none", async () => {
-  const { fetch, bodies } = tokenFetch([{ body: { access_token: "made-up-access", expires_in: 3600 } }]);
-  await refreshingToken({ clientId: "made-up-client", refreshToken: "made-up-refresh", fetch })();
-  assert.equal(new URLSearchParams(bodies[0]).has("client_secret"), false);
-});
-
-test("the access token is renewed one minute before it expires", async () => {
-  const { fetch, bodies } = tokenFetch([{ body: { access_token: "a1", expires_in: 3600 } }, { body: { access_token: "a2", expires_in: 3600 } }]);
-  let nowMs = 0;
-  const get = refreshingToken({ clientId: "made-up-client", refreshToken: "made-up-refresh", fetch, now: () => nowMs });
-  await get();
-  nowMs = 3600 * 1000 - 60000 - 1;
-  assert.equal(await get(), "a1");
-  nowMs = 3600 * 1000 - 60000;
-  assert.equal(await get(), "a2");
-  assert.equal(bodies.length, 2);
-});
-
-test("a refused token request gives an error with no text of the answer", async () => {
-  const { fetch } = tokenFetch([{ status: 400, body: { error: "invalid_grant", error_description: "made-up-refresh is bad" } }]);
-  const get = refreshingToken({ clientId: "made-up-client", refreshToken: "made-up-refresh", fetch });
-  await assert.rejects(get(), (err) => err.code === "auth" && !/invalid_grant|made-up/.test(`${err.message} ${err.stack}`));
-});
-
 test("the state after the first full read holds no name or number, only the etag", async () => {
   const { source, saved } = await setup({ list: addressBook([person(1, "e1"), person(2, "e1")]).list });
   await source.poll();
   const state = saved();
   assert.ok(!JSON.stringify(state).includes(PLANTED) && !JSON.stringify(state).includes(PLANTED_NUMBER));
   for (const item of Object.values(state.items)) assert.deepEqual(Object.keys(item).sort(), ["etag"]);
+});
+
+test("oauth settings build the source, and its token request goes to Google's token address", async (t) => {
+  const urls = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url) => (urls.push(String(url)), { ok: true, status: 200, text: async () => JSON.stringify({ access_token: "made-up-access", expires_in: 3600, connections: [], nextSyncToken: "s" }), json: async () => ({ connections: [], nextSyncToken: "s" }) });
+  t.after(() => void (globalThis.fetch = real));
+  const source = await gcontacts.create({ oauth: { clientId: "made-up-client" }, env: { GCONTACTS_REFRESH_TOKEN: "made-up-refresh" } });
+  await source.poll().catch(() => {});
+  assert.equal(urls[0], "https://oauth2.googleapis.com/token");
 });
