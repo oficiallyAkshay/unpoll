@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ACCEPT_FILTERS, DEFAULT_ACCEPT_FILTER, apiVersion, create, messageToInput } from "../src/index.mjs";
 import { createGmailClient } from "../src/client.mjs";
-import { refreshingToken } from "unpoll/auth";
 import { added, addr, fakeClient, gmailError, message } from "./helpers.mjs";
 
 const base = (extra = {}) => ({
@@ -121,32 +120,14 @@ test("a refused sign-in (401) is an auth error that is not transient; other erro
   await assert.rejects(noProfile.startCursor(), { code: "auth" });
 });
 
-test("the refresh token gives an access token that is kept until a minute before it expires", async () => {
-  let now = 0;
-  const forms = [];
-  const fetch = async (url, init) => (forms.push(new URLSearchParams(init.body)), { ok: true, status: 200, text: async () => JSON.stringify({ access_token: `t${forms.length}`, expires_in: 120 }) });
-  const get = refreshingToken({ clientId: "c", clientSecret: "s", refreshToken: "r", tokenUrl: "http://token.invalid", fetch, now: () => now });
-  assert.deepEqual(await Promise.all([get(), get()]), ["t1", "t1"]);
-  now = 59000;
-  assert.equal(await get(), "t1");
-  now = 61000;
-  assert.equal(await get(), "t2");
-  assert.equal(forms[0].get("grant_type"), "refresh_token");
-  assert.equal(forms[0].get("client_secret"), "s");
-});
-
-test("a refused refresh token is a sign-in error; a token endpoint that fails is transient", async () => {
-  const answer = (status) => async () => ({ ok: false, status, text: async () => JSON.stringify({ error: "x" }) });
-  await assert.rejects(refreshingToken({ clientId: "c", refreshToken: "r", fetch: answer(400) })(), { code: "auth", transient: false });
-  await assert.rejects(refreshingToken({ clientId: "c", refreshToken: "r", fetch: answer(503) })(), { code: 503, transient: true });
-});
-
-test("a token address left out of the settings falls back to the Google token address, and the request has a time limit", async () => {
-  const seen = [];
-  const fetch = async (url, init) => (seen.push({ url: String(url), signal: init.signal }), { ok: true, status: 200, text: async () => JSON.stringify({ access_token: "t", expires_in: 120 }) });
-  await refreshingToken({ clientId: "c", refreshToken: "r", tokenUrl: undefined, fetch })();
-  assert.equal(seen[0].url, "https://oauth2.googleapis.com/token");
-  assert.ok(seen[0].signal instanceof AbortSignal);
+test("oauth settings build the source, and its token request goes to Google's token address", async (t) => {
+  const urls = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url) => (urls.push(String(url)), { ok: true, status: 200, text: async () => JSON.stringify({ access_token: "made-up-access", expires_in: 3600 }), json: async () => ({}) });
+  t.after(() => void (globalThis.fetch = real));
+  const source = create(base({ oauth: { clientId: "made-up-client" }, env: { GMAIL_REFRESH_TOKEN: "made-up-refresh" } }));
+  await source.startCursor().catch(() => {});
+  assert.equal(urls[0], "https://oauth2.googleapis.com/token");
 });
 
 test("an input names its sender address, lowercased, for unpoll's per-address cap", () => {

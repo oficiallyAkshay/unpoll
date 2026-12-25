@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { GOOGLE_TOKEN_URL, refreshTokens, requestWithFreshToken } from "../src/auth/index.mjs";
+import { GOOGLE_TOKEN_URL, refreshTokens, refreshingToken, requestWithFreshToken } from "../src/auth/index.mjs";
 import { createFakeClock } from "../src/testing/index.mjs";
 
 // A token endpoint on the loopback interface. Each request is recorded; the
@@ -99,7 +99,6 @@ test("GOOGLE_TOKEN_URL is Google's token address", () => {
 });
 
 test("refreshingToken asks Google's token address when no tokenUrl is given", async () => {
-  const { refreshingToken } = await import("../src/auth/index.mjs");
   const urls = [];
   const fetch = async (url) => {
     urls.push(String(url));
@@ -111,7 +110,6 @@ test("refreshingToken asks Google's token address when no tokenUrl is given", as
 });
 
 test("refreshingToken asks Google's token address when tokenUrl is null or empty", async () => {
-  const { refreshingToken } = await import("../src/auth/index.mjs");
   for (const tokenUrl of [null, ""]) {
     const urls = [];
     const fetch = async (url) => {
@@ -122,4 +120,61 @@ test("refreshingToken asks Google's token address when tokenUrl is null or empty
     await get();
     assert.deepEqual(urls, [GOOGLE_TOKEN_URL]);
   }
+});
+
+// A token endpoint stub: records each form body and answers from a list of { status, body }.
+function tokenFetch(answers = []) {
+  const calls = [];
+  const queue = [...answers];
+  const fetch = async (url, init) => {
+    calls.push({ url: String(url), form: new URLSearchParams(init.body), signal: init.signal });
+    const { status = 200, body = { access_token: `made-up-access-${calls.length}`, expires_in: 3600 } } = queue.shift() ?? {};
+    const raw = JSON.stringify(body);
+    return { ok: status >= 200 && status < 300, status, text: async () => raw, json: async () => JSON.parse(raw) };
+  };
+  return { fetch, calls };
+}
+
+test("refreshingToken fetches once for parallel callers and keeps the token until one minute before it expires", async () => {
+  const { fetch, calls } = tokenFetch();
+  let nowMs = 0;
+  const get = refreshingToken({ clientId: "made-up-client", clientSecret: "made-up-secret", refreshToken: "made-up-refresh", fetch, now: () => nowMs });
+  assert.deepEqual(await Promise.all([get(), get()]), ["made-up-access-1", "made-up-access-1"]);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].form.get("grant_type"), "refresh_token");
+  assert.equal(calls[0].form.get("client_secret"), "made-up-secret");
+  nowMs = 3600 * 1000 - 60000 - 1;
+  assert.equal(await get(), "made-up-access-1");
+  nowMs = 3600 * 1000 - 60000;
+  assert.equal(await get(), "made-up-access-2");
+  assert.equal(calls.length, 2);
+});
+
+test("refreshingToken sends no client secret when none is given", async () => {
+  const { fetch, calls } = tokenFetch();
+  await refreshingToken({ clientId: "made-up-client", refreshToken: "made-up-refresh", fetch })();
+  assert.equal(calls[0].form.has("client_secret"), false);
+});
+
+test("refreshingToken maps a 400 to a sign-in error and a 503 to a transient one, with no text of the answer", async () => {
+  const { fetch } = tokenFetch([
+    { status: 400, body: { error: "invalid_grant", error_description: "made-up-refresh is bad" } },
+    { status: 503, body: {} },
+  ]);
+  const get = refreshingToken({ clientId: "made-up-client", refreshToken: "made-up-refresh", fetch });
+  await assert.rejects(get(), (err) => err.code === "auth" && err.transient === false && !/invalid_grant|made-up/.test(`${err.message} ${err.stack}`));
+  await assert.rejects(get(), { code: 503, transient: true });
+});
+
+test("refreshingToken asks Google's token address when tokenUrl is undefined, and the request has a time limit", async () => {
+  const { fetch, calls } = tokenFetch();
+  await refreshingToken({ clientId: "made-up-client", refreshToken: "made-up-refresh", tokenUrl: undefined, fetch })();
+  assert.equal(calls[0].url, GOOGLE_TOKEN_URL);
+  assert.ok(calls[0].signal instanceof AbortSignal);
+});
+
+test("refreshingToken asks the token address it is given", async () => {
+  const { fetch, calls } = tokenFetch();
+  await refreshingToken({ clientId: "made-up-client", refreshToken: "made-up-refresh", tokenUrl: "http://token.invalid/t", fetch })();
+  assert.equal(calls[0].url, "http://token.invalid/t");
 });

@@ -62,20 +62,6 @@ test("a 400 INVALID_ARGUMENT is told by its reason, as Google answers a sync tok
   await assert.rejects(c.people.connections.list({}), { code: 400, reason: "INVALID_ARGUMENT" });
 });
 
-test("the access token is fetched once and kept until shortly before it expires; a refused refresh token is auth", async () => {
-  const { fetch, calls } = fakeFetch([{ body: { access_token: "a1", expires_in: 3600 } }, { body: { access_token: "a2", expires_in: 3600 } }, { status: 400, body: {} }, { status: 503, body: {} }]);
-  let nowMs = 0;
-  const get = refreshingToken({ clientId: "made-up-client", clientSecret: "made-up-secret", refreshToken: "made-up-refresh", fetch, now: () => nowMs });
-  assert.deepEqual(await Promise.all([get(), get()]), ["a1", "a1"]);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, "https://oauth2.googleapis.com/token");
-  nowMs = 3600 * 1000;
-  assert.equal(await get(), "a2");
-  nowMs = 2 * 3600 * 1000;
-  await assert.rejects(get(), { code: "auth", transient: false });
-  await assert.rejects(get(), { code: 503, transient: true });
-});
-
 test("a 401 with a held token reads again with a fresh one and succeeds with two token calls", async () => {
   const f = fakeFetch([{ status: 401, body: "no" }, { body: { connections: [], nextSyncToken: "s1" } }]);
   let tokenCalls = 0;
