@@ -136,7 +136,7 @@ Troubleshooting is in [docs/troubleshooting.md](docs/troubleshooting.md).
 
 - The Gmail client, the verifier and the store are injected, so tests run with no network and no account. Write your own client or store as long as it has the methods listed above.
 - A non-2xx answer from the client must throw an error whose `code` (or `status`) is the HTTP status; the 404 recovery depends on it.
-- `src/` holds one file per job: `client.mjs` (Gmail calls and the token refresh), `push.mjs` (envelope and token check), `cursor.mjs` (the bounded history read and dedup key), `dmarc.mjs` (sender check), `watch.mjs` (watch renewal), `index.mjs` (the source).
+- `src/` holds one file per job: `client.mjs` (the Gmail calls; the token refresh comes from `unpoll/auth`), `push.mjs` (envelope and token check), `cursor.mjs` (the bounded history read and dedup key), `dmarc.mjs` (sender check), `watch.mjs` (watch renewal), `index.mjs` (the source).
 - Changing the public API means updating the snapshot test in `test/api`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the rest.
 
 ## Tests
