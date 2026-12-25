@@ -1,6 +1,6 @@
 {
   "version": "1.1",
-  "generated": "2026-12-24",
+  "generated": "2026-12-25",
   "footfall_config": "1.0",
   "sources": {
     "clonometer": {
@@ -17,7 +17,7 @@
       "label": "clonometer.unique_cloners",
       "kind": "count",
       "exact": false,
-      "as_of": "2026-12-24",
+      "as_of": "2026-12-25",
       "stale_after_days": 7,
       "bound": "exact",
       "owner_excluded": false,
@@ -28,7 +28,7 @@
       "label": "clonometer.clones_7d",
       "kind": "count",
       "exact": false,
-      "as_of": "2026-12-24",
+      "as_of": "2026-12-25",
       "stale_after_days": 7,
       "bound": "exact",
       "owner_excluded": false,
@@ -40,7 +40,7 @@
       "label": "clonometer.clones_total",
       "kind": "count",
       "exact": false,
-      "as_of": "2026-12-24",
+      "as_of": "2026-12-25",
       "stale_after_days": 7,
       "bound": "exact",
       "owner_excluded": false,
