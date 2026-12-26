@@ -132,7 +132,7 @@ jobs:
           echo "${ACTIONLINT_DIGEST}  $RUNNER_TEMP/actionlint.tgz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/actionlint.tgz" -C "$RUNNER_TEMP/bin" actionlint
       - name: Leak guard (new commits only)
-        uses: oficiallyAkshay/spillproof@f111f517e6447d79d2fe1494180a2c7cb52fae0e # v0.2.0
+        uses: oficiallyAkshay/spillproof@45c1587657a5159385b83ae00f3cd6a7935d15f9 # v0.3.0
       - name: Workflow lint
         run: '"$RUNNER_TEMP/bin/actionlint"'
 
