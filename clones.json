@@ -1,0 +1,18 @@
+{
+  "badge": "714 (7d) \u2022 714 (all-time)",
+  "last7": 714,
+  "last7_short": "714",
+  "metric": "clones",
+  "repo": "oficiallyAkshay/unpoll",
+  "schema": 1,
+  "since": "2026-12-10",
+  "total": 714,
+  "total_short": "714",
+  "updated": "2026-12-26",
+  "window": {
+    "count": 714,
+    "days": 14,
+    "uniques": 180
+  },
+  "window_short": "714"
+}
