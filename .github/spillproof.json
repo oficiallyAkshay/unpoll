@@ -1,6 +1,14 @@
 {
   "pathAllow": [
     {
+      "glob": "site/fonts/bricolage-grotesque-latin-wght-normal.woff2",
+      "rules": [
+        "disallowed-file",
+        "binary-file"
+      ],
+      "reason": "the site heading font the page loads, an open-licence font file"
+    },
+    {
       "glob": "site/favicon.ico",
       "rules": [
         "disallowed-file",
