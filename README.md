@@ -1,5 +1,9 @@
 # unpoll
 
+**Never miss a change in a personal tool: unpoll turns every feed into one saved, retried event.**
+
+<p align="center"><img alt="unpoll banner" src="assets/banner.svg"></p>
+
 <p align="center">
   <a href="https://github.com/oficiallyAkshay/clonometer"><img alt="clones of this repository, last seven days and all time" src="https://img.shields.io/badge/dynamic/json?url=https://raw.githubusercontent.com/oficiallyAkshay/unpoll/badges/clones.json&query=$.badge&label=clones&logo=github&logoColor=white"></a>
 </p>
@@ -7,6 +11,8 @@
 unpoll keeps a personal tool's change feeds alive and delivers each change to your program as one event shape. It receives change pings, saves each change to disk before acting on it, hands it to your program, retries failures and raises an alert when something needs a person.
 
 Status: staging. Not yet released.
+
+To install, add the unpoll package from npm, then follow the [setup guide](docs/setup.md).
 
 ## What it does
 
@@ -81,7 +87,7 @@ When a source takes pushes, unpoll listens for HTTP on the local machine only (1
 | 4 | A source needs a new sign-in |
 | 5 | Another unpoll is already running on this state folder |
 | 6 | Unhealthy: an instance stopped after a failed write of its state |
-| 7 | The stop alert for a stop with code 4 or 6 was not sent. The wrapper restarts unpoll, up to 5 times in a row, then ends with a clean stop |
+| 7 | The stop alert for a stop with code 4 or 6 was not sent. The service manager restarts unpoll, up to 5 runs in a row. After that unpoll ends with the stop's own code, which the wrapper turns into a clean stop |
 
 Codes 3 to 6 need a person, so the service wrapper in the package reports them and stops instead of restarting. With an alert command set, `run` also tells it about each of these stops.
 
@@ -107,6 +113,4 @@ Each adapter reads one service and is its own package in `packages/` of this rep
 
 Run `node --test` with Node 22 or later.
 
-## License
-
-MIT
+MIT licensed.
