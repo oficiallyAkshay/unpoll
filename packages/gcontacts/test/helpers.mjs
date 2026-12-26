@@ -6,7 +6,7 @@ export const START = Date.UTC(2026, 0, 1);
 
 // A planted name: it must never reach a log, an error or the state file.
 export const PLANTED = "Zebulon Quillfeather";
-export const PLANTED_NUMBER = "+1 555 0100 777";
+export const PLANTED_NUMBER = "+1 212 555 0177";
 
 export const person = (id, etag, extra = {}) => ({
   resourceName: `people/c${id}`,

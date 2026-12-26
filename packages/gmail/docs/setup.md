@@ -15,7 +15,8 @@ The full name, `projects/<your-project>/topics/gmail-push`, is the `topicName` y
 Gmail publishes as a Google-managed service account. Grant it the publisher role on the topic:
 
 ```
-gcloud pubsub topics add-iam-policy-binding gmail-push --member=serviceAccount:gmail-api-push@system.gserviceaccount.com --role=roles/pubsub.publisher
+PUSH_SA=gmail-api-push
+gcloud pubsub topics add-iam-policy-binding gmail-push --member=serviceAccount:${PUSH_SA}@system.gserviceaccount.com --role=roles/pubsub.publisher
 ```
 
 Without this grant, registering the watch fails.
@@ -25,8 +26,9 @@ Without this grant, registering the watch fails.
 Create a service account that Pub/Sub will sign its calls with, then the subscription:
 
 ```
+PUSHER_SA=gmail-pusher
 gcloud iam service-accounts create gmail-pusher
-gcloud pubsub subscriptions create gmail-push-sub --topic=gmail-push --push-endpoint=https://your-host.example/push --push-auth-service-account=gmail-pusher@your-project.iam.gserviceaccount.com --push-auth-token-audience=https://your-host.example/push
+gcloud pubsub subscriptions create gmail-push-sub --topic=gmail-push --push-endpoint=https://your-host.example/push --push-auth-service-account=${PUSHER_SA}@your-project.iam.gserviceaccount.com --push-auth-token-audience=https://your-host.example/push
 ```
 
 Map these to the settings of `create()`:

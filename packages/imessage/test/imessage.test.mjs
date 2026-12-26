@@ -271,7 +271,7 @@ test(
 test("a planted text never reaches a log, an error or the saved cursor", async () => {
   const store = makeStore();
   const lines = [];
-  const planted = ["PLANTED-TEXT-7731", "+15550000000", "iMessage;-;+15550000000"];
+  const planted = ["PLANTED-TEXT-7731", "+12125550100", "iMessage;-;+12125550100"];
   const source = imessage.create({ path: store.path, now: store.clock.now, log: (line) => lines.push(JSON.stringify(line)) });
   try {
     const mine = store.add({ text: "PLANTED-TEXT-7731", fromMe: true });

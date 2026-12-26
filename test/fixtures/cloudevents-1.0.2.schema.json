@@ -15,11 +15,11 @@
       "$ref": "#/definitions/sourcedef",
       "examples" : [
         "https://github.com/cloudevents",
-        "mailto:cncf-wg-serverless@lists.cncf.io",
+        "mailto:cncf-wg-serverless@lists.example.org",
         "urn:uuid:6e8bc430-9c3a-11d9-9669-0800200c9a66",
         "cloudevents/spec/pull/123",
         "/sensors/tn-1234567/alerts",
-        "1-555-123-4567"
+        "1-212-555-0123"
       ]
     },
     "specversion": {

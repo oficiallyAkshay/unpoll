@@ -14,7 +14,7 @@
 # prints the tarball hash. Only a dispatch with mode release reaches the publish job.
 # Flow of a release: a dispatch names the leak gate commit and this commit; the check job runs the leak
 # gate itself on this exact commit, the build job builds the tarball, the publish job publishes it, and the
-# verify job proves the registry holds that tarball. There is no per-release hash approval (owner, 2026-12-19).
+# verify job proves the registry holds that tarball. There is no per-release hash approval.
 # Publish goes straight to latest: npm publish takes no --tag, so npm applies latest itself. There is no
 # dist-tag step, because a trusted publisher cannot manage dist-tags (npm E403) without an owner step.
 # After publish, the verify job proves that the registry holds the tarball the build job made
