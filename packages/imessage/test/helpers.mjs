@@ -52,8 +52,8 @@ export function makeStore({ clock = testClock() } = {}) {
   const path = join(dir, "chat.db");
   const db = new DatabaseSync(path);
   db.exec(SCHEMA);
-  db.prepare("INSERT INTO handle (id) VALUES (?)").run("+15550000000");
-  db.prepare("INSERT INTO chat (guid) VALUES (?)").run("iMessage;-;+15550000000");
+  db.prepare("INSERT INTO handle (id) VALUES (?)").run("+12125550100");
+  db.prepare("INSERT INTO chat (guid) VALUES (?)").run("iMessage;-;+12125550100");
   let n = 0;
   const at = (offsetMs = 0) => appleNow(clock.now() + offsetMs);
 
