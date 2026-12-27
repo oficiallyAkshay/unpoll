@@ -2,7 +2,9 @@
 // and the shape of .github (one ci, one release, one Dependabot config, every action pinned to a commit).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readPackages, scope, locate, releasePlan, registryVersions } from '../.github/scripts/packages.mjs';
 
@@ -99,4 +101,35 @@ test('a release needs no approved hash: no artifact_sha256 input and no approval
   const text = readFileSync(join(workflows, 'release.yml'), 'utf8');
   assert.doesNotMatch(text, /artifact_sha256|approved hash|tarball is the approved one/);
   assert.match(text, /npm view [^\n]*dist\.integrity/);
+});
+
+// The check job's leak scan runs with the public rules only: it never reads a private word list or a
+// private repository, because public CI has no sign-in for one.
+test('the release check scans with the public rules only: no origin remote, so no private list is read', () => {
+  const text = readFileSync(join(workflows, 'release.yml'), 'utf8');
+  const removal = text.indexOf('git -C candidate remote remove origin');
+  const scan = text.indexOf('node tool/bin/spillproof.mjs candidate');
+  assert.ok(removal > 0, 'the candidate checkout drops its origin remote');
+  assert.ok(scan > removal, 'the remote is dropped before the scan runs');
+  assert.doesNotMatch(text, /--config-list|private-list|SPILLPROOF_PRIVATE|SPILLPROOF_WORDLIST/);
+});
+
+test('a scan that writes no report, or an empty one, still stops the release', () => {
+  const text = readFileSync(join(workflows, 'release.yml'), 'utf8');
+  const step = text.split('- name: Refuse unless the leak gate ran and passed for this commit')[1].split('\n  build:')[0];
+  const script = step.match(/run: \|\n([\s\S]*?)\n\s+- |run: \|\n([\s\S]*)$/);
+  const body = (script[1] ?? script[2]).split('\n').filter((l) => !/^\s*node -e|^\s{12,}/.test(l) || /^\s{10}if \[/.test(l)).join('\n');
+  const dir = mkdtempSync(join(tmpdir(), 'rel-'));
+  try {
+    for (const content of [null, '']) {
+      const report = join(dir, 'report.json');
+      rmSync(report, { force: true });
+      if (content !== null) writeFileSync(report, content);
+      const r = spawnSync('sh', ['-c', body], { env: { PATH: process.env.PATH, REPORT: report }, encoding: 'utf8' });
+      assert.equal(r.status, 1);
+      assert.match(r.stdout, /refused: leak gate report missing/);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
