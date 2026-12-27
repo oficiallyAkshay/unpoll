@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { BACKOFF_BASE_MS, BACKOFF_MAX_MS, MAX_ATTEMPTS, MAX_READS_PER_MINUTE, WINDOW_MS } from "./constants.mjs";
+import { retryDelayMs } from "unpoll/auth";
+import { MAX_ATTEMPTS, MAX_READS_PER_MINUTE, WINDOW_MS } from "./constants.mjs";
 
 // The People API says a sync token is no longer valid with a 410, or with a 400
 // that names EXPIRED_SYNC_TOKEN. The package's own client gives the HTTP status as
@@ -46,7 +47,7 @@ function reader({ client, admit, sleep = delay, signal }) {
         return (await client.people.connections.list(params, { signal }))?.data ?? {};
       } catch (err) {
         if (err?.code !== 429 || attempt >= MAX_ATTEMPTS) throw err;
-        await sleep(Math.min(BACKOFF_MAX_MS, err.retryAfterMs ?? BACKOFF_BASE_MS * 2 ** (attempt - 1)), signal);
+        await sleep(retryDelayMs(attempt, err), signal);
       }
     }
   };

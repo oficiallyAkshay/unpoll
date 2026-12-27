@@ -1,5 +1,6 @@
 import { systemClock } from "../ports/clock.mjs";
 import { codedError } from "../ports/coded-error.mjs";
+import { createBackoff } from "../ports/backoff.mjs";
 
 // The OAuth token refresh for a source, against any provider. The client is
 // { tokenEndpoint, clientId, clientSecret? }. Tokens are kept as
@@ -102,4 +103,50 @@ export async function requestWithFreshToken(getAccessToken, send) {
     res = await send(await getAccessToken({ force: true }));
   }
   return res;
+}
+
+const QUOTA = /RATE_LIMIT_EXCEEDED|RESOURCE_EXHAUSTED|rateLimitExceeded|userRateLimitExceeded/;
+const BACKOFF = createBackoff({ baseMs: 1000, factor: 2, maxMs: 60000, jitter: 0 });
+
+// How long to wait before read number `attempt` again: the Retry-After time, else the core backoff.
+export const retryDelayMs = (attempt, err) => Math.min(60000, err?.retryAfterMs ?? BACKOFF.delay(attempt));
+
+// The one error of the Google clients: { code, status, transient, retryAfterMs? }.
+// code is "auth" (sign in again), 429 (quota or rate limit) or the HTTP status.
+export function googleError(name, res, body = "") {
+  const { status } = res;
+  const quota = QUOTA.test(body);
+  if (status === 401 || (status === 403 && !quota)) {
+    return Object.assign(codedError("auth", `${name} refused the request (${status})`), { status, transient: false });
+  }
+  if (status === 429 || (status === 403 && quota)) {
+    const seconds = Number(res.headers?.get?.("retry-after") ?? NaN);
+    const retry = Number.isFinite(seconds) && seconds >= 0 ? { retryAfterMs: seconds * 1000 } : {};
+    return Object.assign(codedError(429, `${name} asked for fewer reads (429)`), { status, transient: true, ...retry });
+  }
+  return Object.assign(codedError(status, `${name} answered ${status}`), { status, transient: status >= 500 });
+}
+
+// One call table's engine: the URL, the token (once more fresh after a 401), the
+// abort signal, the JSON read and the failure mapping. The answer's text stays
+// out of every error. `fail(res, body)` may add fields, such as a reason.
+export function createGoogleCaller({ name, base, fetch = globalThis.fetch, getAccessToken, fail }) {
+  if (typeof getAccessToken !== "function") throw new TypeError("getAccessToken must be a function");
+  return async (path, { method = "GET", query = {}, body, signal } = {}) => {
+    const url = new URL(`${base}${path}`);
+    for (const [key, value] of Object.entries(query)) {
+      for (const item of Array.isArray(value) ? value : [value]) if (item !== undefined) url.searchParams.append(key, String(item));
+    }
+    const res = await requestWithFreshToken(getAccessToken, (token) =>
+      fetch(url, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+        ...(signal ? { signal } : {}),
+      }),
+    );
+    const raw = await res.text();
+    if (!res.ok) throw Object.assign(googleError(name, res, raw), fail?.(res, raw));
+    return raw ? JSON.parse(raw) : {};
+  };
 }
