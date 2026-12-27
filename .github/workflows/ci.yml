@@ -55,6 +55,7 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/pw" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
           node "$RUNNER_TEMP/pw/node_modules/playwright-core/cli.js" install --with-deps chromium
           {
+            echo "REQUIRE_SITE_BROWSER=1"
             echo "PLAYWRIGHT_CORE=$RUNNER_TEMP/pw/node_modules/playwright-core/index.mjs"
             echo "CHROME=$(node -e "import('$RUNNER_TEMP/pw/node_modules/playwright-core/index.mjs').then((m) => console.log(m.chromium.executablePath()))")"
           } >> "$GITHUB_ENV"

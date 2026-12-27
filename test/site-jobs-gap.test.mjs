@@ -15,7 +15,7 @@ for (const spec of ['playwright-core', process.env.PLAYWRIGHT_CORE, '/usr/local/
 
 const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.woff2': 'font/woff2'};
 
-test('mobile jobs scene sits within 48 px of its card at 360, 390 and 430 px and never overlaps it', {skip: !(pw && chromePath) && !process.env.GITHUB_ACTIONS && 'no playwright-core or Chromium on this machine'}, async () => {
+test('mobile jobs scene sits within 48 px of its card at 360, 390 and 430 px and never overlaps it', {skip: !(pw && chromePath) && !process.env.REQUIRE_SITE_BROWSER && 'no playwright-core or Chromium on this machine'}, async () => {
   const server = http.createServer((req, res) => {
     const f = path.join(site, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
     if (!f.startsWith(site) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404).end(); return; }
@@ -23,8 +23,9 @@ test('mobile jobs scene sits within 48 px of its card at 360, 390 and 430 px and
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${server.address().port}/index.html`;
-  const b = await pw.chromium.launch({executablePath: chromePath, args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
+  let b;
   try {
+    b = await pw.chromium.launch({executablePath: chromePath, args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
     for (const w of [360, 390, 430]) {
       const p = await b.newPage({viewport: {width: w, height: 844}});
       await p.goto(url);
@@ -55,5 +56,5 @@ test('mobile jobs scene sits within 48 px of its card at 360, 390 and 430 px and
       assert.ok(gap <= 48, `gap ${gap} px at ${w}px`);
       await p.close();
     }
-  } finally { await b.close(); server.close(); }
+  } finally { await b?.close(); server.close(); }
 });
