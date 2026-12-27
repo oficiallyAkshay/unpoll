@@ -1,0 +1,7 @@
+rules:
+  adhoc-packages:
+    # Each of these installs one exact version on purpose: the packed tarball in a scratch folder, a pinned
+    # playwright-core outside the lockfile, and the npm version that publishing needs. A lockfile cannot hold them.
+    ignore:
+      - ci.yml
+      - release.yml

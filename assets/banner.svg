@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-labelledby="t">
+  <title id="t">unpoll</title>
+  <rect width="1280" height="320" rx="24" fill="#EEF7F7"/>
+  <g transform="translate(120 70) scale(2.5)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 6A26 26 0 1 1 11.5 48" stroke="#0E7C86" stroke-width="5"/>
+    <path d="M18 33H25L29 24L35 42L39 33H46" stroke="#0E7C86" stroke-width="4"/>
+    <circle cx="11.5" cy="48" r="4.5" fill="#F2A93B" stroke="none"/>
+  </g>
+  <text x="330" y="168" font-family="system-ui, Helvetica, Arial" font-size="120" font-weight="700" font-style="normal" letter-spacing="-1.5" fill="#12343B">unpoll</text>
+  <text x="334" y="222" font-family="system-ui, Helvetica, Arial" font-size="34" font-weight="400" font-style="normal" fill="#3F6A70">keeps change feeds alive</text>
+  <g fill="#0E7C86">
+    <circle cx="1000" cy="110" r="6" opacity="0.9"/>
+    <circle cx="1040" cy="110" r="6" opacity="0.7"/>
+    <circle cx="1080" cy="110" r="6" opacity="0.5"/>
+    <circle cx="1120" cy="110" r="6" opacity="0.3"/>
+    <circle cx="1160" cy="110" r="6" opacity="0.15"/>
+  </g>
+</svg>
