@@ -462,14 +462,13 @@ test("cancelling one week of a weekly meeting gives one cancelled event that nam
   assert.deepEqual(full, after, "the full listing keeps the cancelled occurrence");
 });
 
-test("a calendar that answers 404 does not block the others: poll resolves with their events and warns", async () => {
+test("a calendar that answers 404 and never synced fails the poll, and warns", async () => {
   const list = ({ calendarId }) => {
     if (calendarId === "gone") throw Object.assign(new Error("Calendar answered 404"), { code: 404 });
     return { data: { items: [ev("e1", "etag-1")], nextSyncToken: "sync-1" } };
   };
   const { source, logs } = await setup({ list, address: null, calendars: ["gone", "work"] });
-  const feed = await source.poll();
-  assert.deepEqual(Object.keys(feed), ["work/e1"]);
+  await assert.rejects(() => source.poll(), /404/);
   assert.ok(logs.some((l) => l.level === "warn" && l.fields.calendarId === "gone" && /404/.test(l.fields.error)));
 });
 
@@ -484,6 +483,15 @@ test("a calendar that fails keeps its held events in the feed, and poll rejects 
   broken = new Set(["home"]);
   assert.deepEqual(Object.keys(await source.poll()).sort(), ["home/home-e", "work/work-e"], "no false deletion");
   broken = new Set(["home", "work"]);
+  await assert.rejects(() => source.poll(), /network home/);
+});
+
+test("a poll rejects while one calendar has never synced and its read fails", async () => {
+  const list = ({ calendarId }) => {
+    if (calendarId === "home") throw new Error("network home");
+    return { data: { items: [ev("e1", "etag-1")], nextSyncToken: "sync-1" } };
+  };
+  const { source } = await setup({ list, address: null, calendars: ["home", "work"] });
   await assert.rejects(() => source.poll(), /network home/);
 });
 
@@ -550,7 +558,7 @@ test("a calendar that fails on every poll is reported as degraded, by name", asy
   };
   const source = await gcal.create({ client: fakeCalendar({ list }), calendars: [CAL, "bad-cal"], now: () => START });
   assert.deepEqual(source.degraded(), []);
-  for (let i = 0; i < 3; i++) await source.poll();
+  for (let i = 0; i < 3; i++) await source.poll().catch(() => {});
   const reasons = source.degraded();
   assert.equal(reasons.length, 1);
   assert.match(reasons[0], /bad-cal/);

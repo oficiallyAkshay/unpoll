@@ -185,6 +185,10 @@ export async function create(options = {}) {
       // One failing calendar does not block the others. Its held events stay
       // in the feed, so the core does not read them as deleted.
       if (failures.length === calendars.length) throw failures[0];
+      // A calendar that never finished a sync has no held events to keep. Leaving
+      // it out would make the core read its events as created later, or as
+      // cancelled after a restart, so the poll fails and the core retries.
+      if (failures.length > 0 && calendars.some((id) => state.calendars[id].lastFullSyncAt === null)) throw failures[0];
       const feed = {};
       for (const calendarId of calendars) {
         for (const [eventId, item] of Object.entries(state.calendars[calendarId].items)) feed[feedId(calendarId, eventId)] = item;
