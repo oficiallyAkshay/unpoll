@@ -61,10 +61,6 @@ function clientFromSettings({ oauth, apiBase, tokenUrl, env }) {
   return createGmailClient({ getAccessToken, ...(apiBase ? { base: apiBase } : {}) });
 }
 
-// A refused sign-in (401) stops unpoll with exit 4, so a person signs in again.
-const signInError = (err) =>
-  err?.code === 401 || err?.status === 401 ? Object.assign(new CodedError("auth", "Gmail refused the sign-in (401)"), { transient: false }) : err;
-
 const memoryStore = () => {
   const data = new Map();
   return { get: async (key) => data.get(key), set: async (key, value) => void data.set(key, value) };
@@ -140,7 +136,7 @@ export function create({
   const source = {
     name: "gmail",
 
-    startCursor: () => position().catch((err) => Promise.reject(signInError(err))),
+    startCursor: () => position(),
 
     // Gmail answers 404 when the cursor is too old. The read then starts again
     // at the mailbox's current position, read before the backfill, so mail that
@@ -150,15 +146,11 @@ export function create({
         const read = await readAfter({ client: gmail, cursor, signal, maxMessages: maxMessagesPerRead });
         return { inputs: read.messages.filter(accept).map(toInput), cursor: read.cursor };
       } catch (err) {
-        if (!isGone(err)) throw signInError(err);
-        try {
-          const next = await position(signal);
-          if (backfill) await backfill();
-          else warnSkipped(cursor, next);
-          return { inputs: [], cursor: next };
-        } catch (failed) {
-          throw signInError(failed);
-        }
+        if (!isGone(err)) throw err;
+        const next = await position(signal);
+        if (backfill) await backfill();
+        else warnSkipped(cursor, next);
+        return { inputs: [], cursor: next };
       }
     },
   };
