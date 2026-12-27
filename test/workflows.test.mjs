@@ -153,3 +153,13 @@ test('codeql has no guard job and analyze skips only a private repository', () =
   assert.doesNotMatch(codeql, /needs: *guard/);
   assert.match(codeql, /if: github\.event\.repository\.private == false/);
 });
+
+test('the site gap test needs no browser in the release build and closes its server when the launch fails', () => {
+  const gap = readFileSync(join(root, 'test/site-jobs-gap.test.mjs'), 'utf8');
+  const ci = readFileSync(join(workflows, 'ci.yml'), 'utf8');
+  assert.doesNotMatch(gap, /GITHUB_ACTIONS/, 'the release build runs on GitHub Actions with no browser, so that variable cannot demand one');
+  assert.match(gap, /REQUIRE_SITE_BROWSER/);
+  assert.match(ci, /echo "REQUIRE_SITE_BROWSER=1"/, 'ci installs the browser and requires the test');
+  const launch = gap.indexOf('chromium.launch');
+  assert.ok(launch > gap.indexOf('try {'), 'the browser launch sits inside the try whose finally closes the server');
+});
