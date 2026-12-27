@@ -30,5 +30,6 @@
   },
   "devDependencies": {
     "unpoll": "^0.1.0 || ^1"
-  }
+  },
+  "main": "./src/planted-missing.mjs"
 }
