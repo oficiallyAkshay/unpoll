@@ -47,7 +47,11 @@ export async function runDoctor({ config, command, alertCommand, token, env = pr
   const checks = [];
   const check = (name, ok, detail, code = EXIT_CODES.failure) => checks.push({ name, ok, detail, code });
 
-  check("config", true, `${config.sources.length} source(s), state in ${config.stateDir}`, EXIT_CODES.config);
+  if (config.sources.length === 0) {
+    check("config", false, `no source is set, so a run would do nothing (state in ${config.stateDir})`, EXIT_CODES.config);
+  } else {
+    check("config", true, `${config.sources.length} source(s), state in ${config.stateDir}`, EXIT_CODES.config);
+  }
 
   const writable = await nearestExisting(config.stateDir);
   try {
