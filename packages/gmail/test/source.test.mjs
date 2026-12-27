@@ -144,7 +144,7 @@ test("the client sends the token, the history type and the start id, and reports
   const seen = [];
   const fetch = async (url, init) => {
     seen.push({ url: String(url), auth: init.headers.Authorization });
-    return seen.length === 1 ? { ok: true, json: async () => ({ historyId: "7" }) } : { ok: false, status: 404 };
+    return seen.length === 1 ? { ok: true, text: async () => JSON.stringify({ historyId: "7" }) } : { ok: false, status: 404, text: async () => "" };
   };
   const client = createGmailClient({ fetch, getAccessToken: async () => "tok" });
   assert.deepEqual(await client.listHistory({ startHistoryId: "5" }), { historyId: "7" });
@@ -157,7 +157,7 @@ test("a 401 is read again once with a forced fresh token, and the call succeeds"
   const seen = [];
   const fetch = async (url, init) => {
     seen.push(init.headers.Authorization);
-    return seen.length === 1 ? { ok: false, status: 401, text: async () => "" } : { ok: true, status: 200, json: async () => ({ historyId: "7" }) };
+    return seen.length === 1 ? { ok: false, status: 401, text: async () => "" } : { ok: true, status: 200, text: async () => JSON.stringify({ historyId: "7" }) };
   };
   let forced = 0;
   const getAccessToken = async (options) => (options?.force ? (forced += 1, "fresh") : "stale");
@@ -167,10 +167,10 @@ test("a 401 is read again once with a forced fresh token, and the call succeeds"
   assert.deepEqual(seen, ["Bearer stale", "Bearer fresh"]);
 });
 
-test("a second 401 stays an error with code 401", async () => {
+test("a second 401 stays an error with code auth", async () => {
   const fetch = async () => ({ ok: false, status: 401, text: async () => "" });
   const client = createGmailClient({ fetch, getAccessToken: async () => "tok" });
-  await assert.rejects(client.getProfile(), { code: 401 });
+  await assert.rejects(client.getProfile(), { code: "auth", status: 401 });
 });
 
 test("the package exports its built-in Gmail client", async () => {
@@ -180,7 +180,7 @@ test("the package exports its built-in Gmail client", async () => {
 
 test("the client registers the watch on the inbox only", async () => {
   const seen = [];
-  const fetch = async (url, init) => (seen.push(JSON.parse(init.body)), { ok: true, json: async () => ({}) });
+  const fetch = async (url, init) => (seen.push(JSON.parse(init.body)), { ok: true, text: async () => "{}" });
   await createGmailClient({ fetch, getAccessToken: async () => "tok" }).watch({ topicName: "projects/p/topics/t" });
   assert.deepEqual(seen[0], { topicName: "projects/p/topics/t", labelIds: ["INBOX"], labelFilterBehavior: "include" });
 });
