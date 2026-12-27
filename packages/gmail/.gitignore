@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# build output and reports
+dist/
+build/
+!site/machine/vendor/three/build/
+coverage/
+*.log
+
+# local environment and secret files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+service-account*.json
+credentials*.json
+
+# editor and system files
+.DS_Store

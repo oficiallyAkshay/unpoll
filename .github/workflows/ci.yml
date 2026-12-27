@@ -1,0 +1,124 @@
+# CI for the whole package family: the core (unpoll, the root package) and every adapter under packages/.
+# Jobs: scope picks the packages to test, test runs once for each of them,
+# and the aggregate job `ci` is the one required status check on main.
+# Scope: a push to main tests every package. A pull request that changes a file outside every adapter folder
+# (the core, the workflows, the lockfile) tests every package; one that changes only adapters tests the core,
+# those adapters and every package that depends on them (.github/scripts/packages.mjs).
+# Each package job installs from the committed lockfile, runs the package's tests, lints its files (node --check), installs its tarball in a scratch directory, checks its types (attw) and its packed size.
+# The repository checks (Spillproof, actionlint, publint and the rest) run in the repo-checks workflow, once for
+# each pull request. The release workflow keeps the full scan. Read-only token, no secrets, no publish.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer pull request run replaces the older one. Each push to main has its own group, so every merged commit keeps its result.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      packages: ${{ steps.scope.outputs.packages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pick the packages to test
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            git diff --name-only "$BASE...$HEAD" > "$RUNNER_TEMP/changed.txt"
+            echo "changed files:"; cat "$RUNNER_TEMP/changed.txt"
+            node .github/scripts/packages.mjs scope "$RUNNER_TEMP/changed.txt"
+          else
+            node .github/scripts/packages.mjs scope
+          fi
+
+  test:
+    needs: scope
+    name: test (${{ matrix.package.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.scope.outputs.packages) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.package.dir }}
+    env:
+      SIZE_LIMIT_KB: "100"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit
+        working-directory: .
+      # The core's site gap test drives a headless Chromium: a pinned playwright-core and its browser, outside the lockfile.
+      - name: Install a headless Chromium for the site gap test
+        if: matrix.package.dir == '.'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --ignore-scripts --no-audit --no-fund playwright-core@1.66.1
+          node "$RUNNER_TEMP/pw/node_modules/playwright-core/cli.js" install --with-deps chromium
+          {
+            echo "PLAYWRIGHT_CORE=$RUNNER_TEMP/pw/node_modules/playwright-core/index.mjs"
+            echo "CHROME=$(node -e "import('$RUNNER_TEMP/pw/node_modules/playwright-core/index.mjs').then((m) => console.log(m.chromium.executablePath()))")"
+          } >> "$GITHUB_ENV"
+        working-directory: .
+      # test
+      - run: npm test
+      # lint
+      - name: Every source file parses
+        run: |
+          for f in $(git ls-files 'src/*.mjs'); do node --check "$f" || exit 1; done
+      # package
+      - name: Pack
+        run: |
+          mkdir -p "$RUNNER_TEMP/pack"
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/pack"
+          # an adapter imports the core (unpoll/auth): install the core tarball beside it, as the registry has no copy yet
+          if [ "$PWD" != "$GITHUB_WORKSPACE" ]; then
+            (cd "$GITHUB_WORKSPACE" && npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/pack")
+          fi
+      - name: Install the tarball in a scratch directory
+        run: |
+          scratch=$(mktemp -d)
+          cd "$scratch"
+          npm init -y > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund --prefer-offline "$RUNNER_TEMP"/pack/*.tgz
+      - name: Check the types resolve (exact tool version)
+        run: npm exec --yes --package=@arethetypeswrong/cli@0.18.5 -- attw --pack
+      # size
+      - name: Packed size within limit
+        run: |
+          size=$(npm pack --dry-run --json --ignore-scripts | node -p 'Math.ceil(JSON.parse(require("fs").readFileSync(0,"utf8"))[0].size/1024)')
+          echo "packed size ${size} KB (limit ${SIZE_LIMIT_KB} KB)"
+          [ "$size" -le "$SIZE_LIMIT_KB" ]
+
+  ci:
+    if: always()
+    needs: [scope, test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          case "$RESULTS" in *failure*|*cancelled*|*skipped*) exit 1 ;; esac

@@ -1,0 +1,4 @@
+# The Python tools of the repo-checks workflow, pinned so Dependabot can raise each one.
+zizmor==1.33.1
+shellcheck-py==0.12.0.1
+actionlint-py==1.7.12.25

@@ -1,0 +1,15 @@
+{
+  "status": 200,
+  "body": {
+    "receivedMessages": [
+      {
+        "ackId": "<redacted:token>",
+        "message": {
+          "data": "eyJlbWFpbEFkZHJlc3MiOiI8cmVkYWN0ZWQ6ZW1haWw+IiwiaGlzdG9yeUlkIjoiOTg3NjU0MyJ9",
+          "messageId": "1",
+          "publishTime": "2026-12-22T07:38:45.804Z"
+        }
+      }
+    ]
+  }
+}

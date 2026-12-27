@@ -1,0 +1,18 @@
+{
+  // Knip runs from the repository root: knip --config .github/repo-checks/knip.jsonc.
+  // Each entry below is a false alarm, with its reason.
+  "ignore": [
+    // The site machine page loads these three files through an import map in site/machine/index.html, not through an import.
+    "site/machine/vendor/three/build/three.module.min.js",
+    "site/machine/vendor/three/examples/jsm/loaders/GLTFLoader.js",
+    "site/machine/vendor/three/examples/jsm/utils/BufferGeometryUtils.js"
+  ],
+  "ignoreIssues": {
+    // The public storage helpers: adapters and users import them from "unpoll", so they are public API (test/api lists them).
+    "src/ports/index.mjs": ["exports"],
+    // A source module must export apiVersion: the contract kit checks for it, so it is read by name, not by import.
+    "src/testing/kit/cursor-feed.mjs": ["exports"],
+    "src/testing/kit/poll-only.mjs": ["exports"],
+    "src/testing/kit/push-group.mjs": ["exports"]
+  }
+}
