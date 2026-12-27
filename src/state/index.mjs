@@ -1,6 +1,5 @@
 import { chmod, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { sourceUri } from "../contract/spec.mjs";
 import { atomicWrite } from "../ports/atomic-write.mjs";
 import { systemRandom } from "../ports/random.mjs";
 import { codedError } from "../shell/read-body.mjs";
@@ -8,55 +7,10 @@ import { codedError } from "../shell/read-body.mjs";
 const DIR_MODE = 0o700;
 
 // The layout of the state folder. A migration for version N turns a folder of
-// version N into one of version N + 1. A folder with no mark is version 0: it was
-// written before the CloudEvents envelope, so its events carry the old names.
+// version N into one of version N + 1. A folder with no mark is version 0.
 export const STATE_SCHEMA_VERSION = 1;
 
-// An event in the envelope from before CloudEvents, in the new one. meta is
-// dropped; the data type name becomes a URN.
-const upgradeEvent = (old) => ({
-  specversion: "1.0",
-  id: old.id,
-  source: sourceUri(old.source, old.instance, old.account),
-  type: old.kind,
-  subject: old.entity,
-  time: old.occurredAt,
-  datacontenttype: "application/json",
-  dataschema: `urn:unpoll:dataschema:${encodeURIComponent(old.dataType)}`,
-  data: old.data,
-  sequence: old.sequence,
-  recordedtime: old.receivedAt,
-  dedupkey: old.dedupKey,
-  untrusted: old.untrusted,
-  instance: old.instance,
-  account: old.account,
-  truncated: old.truncated,
-});
-
-// Rewrite every journaled and quarantined event that still has the old envelope.
-// A file that cannot be read is left for listEntries to set aside. Doing it twice
-// is harmless: an upgraded event no longer has the old names.
-async function upgradeEnvelopes(dir) {
-  const files = [];
-  for (const folder of ["journal", "quarantine"]) {
-    for (const f of await readdir(join(dir, folder), { recursive: true, withFileTypes: true })) {
-      if (f.isFile() && f.name.endsWith(".json") && !f.name.startsWith("damaged-")) files.push(join(f.parentPath, f.name));
-    }
-  }
-  for (const path of files) {
-    let entry;
-    try {
-      entry = JSON.parse(await readFile(path, "utf8"));
-    } catch {
-      continue;
-    }
-    const old = entry?.event;
-    if (old === null || typeof old !== "object" || "specversion" in old || !("kind" in old)) continue;
-    await atomicWrite(path, JSON.stringify({ ...entry, event: upgradeEvent(old) }), { random: systemRandom });
-  }
-}
-
-const MIGRATIONS = { 0: upgradeEnvelopes };
+const MIGRATIONS = {};
 
 // A name that is safe as one file name: separators and dots are escaped.
 const safe = (name) => {

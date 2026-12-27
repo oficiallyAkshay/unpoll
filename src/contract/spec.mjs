@@ -28,19 +28,6 @@ export const ENVELOPE_FIELDS = Object.freeze([
   { name: "truncated", type: "boolean", doc: "True when data was cut to fit a size limit." },
 ]);
 
-// Adapter input names from before CloudEvents, each with the field that took
-// its place. An input that still uses one is refused, never mapped.
-export const OLD_INPUT_NAMES = Object.freeze({
-  v: "specversion",
-  kind: "type",
-  entity: "subject",
-  occurredAt: "time",
-  receivedAt: "recordedtime",
-  dedupKey: "dedupkey",
-  dataType: "dataschema",
-  meta: "data",
-});
-
 // The source URI of an event: one URI from the adapter, instance and account.
 export const sourceUri = (adapter, instance, account) =>
   `unpoll://${[adapter, instance, account].map(encodeURIComponent).join("/")}`;
