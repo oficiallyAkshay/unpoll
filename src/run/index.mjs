@@ -143,10 +143,21 @@ export async function startUnpoll({
         }
       });
 
-    await mkdir(config.stateDir, { recursive: true, mode: 0o700 });
-    const lock = await acquireLock(join(config.stateDir, LOCK_NAME));
+    // A state folder that cannot be made or written needs a person, so it is a
+    // config fault with fixed text, never the system's own words.
+    const folderFault = () => codedError("config", "the state folder cannot be used");
+    await mkdir(config.stateDir, { recursive: true, mode: 0o700 }).catch(() => {
+      throw folderFault();
+    });
+    const lock = await acquireLock(join(config.stateDir, LOCK_NAME)).catch((err) => {
+      throw err?.code === "locked" ? err : folderFault();
+    });
     cleanups.push(() => lock.release());
-    const state = oneAtATime(await openState(config.stateDir, stateOptions));
+    const state = oneAtATime(
+      await openState(config.stateDir, stateOptions).catch(() => {
+        throw folderFault();
+      }),
+    );
 
     const pollSources = [];
     const pushSources = [];
@@ -324,7 +335,9 @@ export async function startUnpoll({
         bodyLimitBytes: config.bodyLimitBytes,
         log,
       });
-      server = await startReceiver({ port: config.port, host: config.host, handler });
+      server = await startReceiver({ port: config.port, host: config.host, handler }).catch(() => {
+        throw codedError("config", "the push port cannot be used");
+      });
     }
 
     for (const { entry, view } of pollSources) {
