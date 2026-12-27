@@ -1,0 +1,137 @@
+# The repository checks, one job named repo-checks that runs on every pull request (no path filter).
+# Each tool is one step, named exactly as the tool; each step runs even when an earlier one failed, and the job
+# fails when a blocking step fails. A blocking tool that is missing or crashes fails its step.
+#   blocking: zizmor, actionlint, spillproof, osv-scanner (only a hole this pull request adds), lychee (links between
+#             the repository's own files), knip, shellcheck, publint
+#   warning:  lychee-outside (links to other sites), jscpd (copies, listed in the run summary)
+# The tools are pinned in .github/repo-checks (requirements.txt and package.json, which Dependabot raises) and by action
+# commit. Read-only token, no secret. The ci workflow keeps the tests, the package checks and the aggregate check.
+name: repo-checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repo-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo-checks:
+    runs-on: ubuntu-latest
+    env:
+      TOOLS: .github/repo-checks
+      KNIP_DISABLE_RAW_TRANSFER: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Install the pinned tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install --quiet --disable-pip-version-check -r "$TOOLS/requirements.txt"
+          echo "$RUNNER_TEMP/tools/bin" >> "$GITHUB_PATH"
+          npm ci --ignore-scripts --no-audit --no-fund --prefix "$TOOLS"
+          echo "$GITHUB_WORKSPACE/$TOOLS/node_modules/.bin" >> "$GITHUB_PATH"
+          npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: zizmor
+        if: ${{ !cancelled() }}
+        run: zizmor --offline --format plain .github/workflows
+
+      - name: actionlint
+        if: ${{ !cancelled() }}
+        run: actionlint
+
+      - name: spillproof
+        if: ${{ !cancelled() }}
+        uses: oficiallyAkshay/spillproof@0d75456e6d075f2447c77567db00dee024f2349d # v0.3.1
+
+      - name: Put the base lockfile beside the head one
+        id: osv-base
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          mkdir -p osv-base
+          git show "$BASE:package-lock.json" > osv-base/package-lock.json
+      - name: Scan the head lockfile
+        id: osv-head
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: google/osv-scanner-action/osv-scanner-action@b063649de1d90608953d3544d68935524358a428 # v2.8.1
+        with:
+          scan-args: |-
+            scan
+            source
+            --lockfile=package-lock.json
+            --format=json
+            --output-file=osv-head.json
+      - name: Scan the base lockfile
+        id: osv-base-scan
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: google/osv-scanner-action/osv-scanner-action@b063649de1d90608953d3544d68935524358a428 # v2.8.1
+        with:
+          scan-args: |-
+            scan
+            source
+            --lockfile=osv-base/package-lock.json
+            --format=json
+            --output-file=osv-base.json
+      # The scanner exits 1 when it finds a hole and something else when it crashes: a crash leaves no report, so this step fails.
+      - name: osv-scanner
+        if: ${{ !cancelled() }}
+        run: |
+          test -s osv-head.json || { echo "::error::osv-scanner left no report for the head lockfile"; exit 1; }
+          test -s osv-base.json || { echo "::error::osv-scanner left no report for the base lockfile"; exit 1; }
+          node .github/scripts/osv-new.mjs osv-head.json osv-base.json
+
+      - name: lychee
+        if: ${{ !cancelled() }}
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --offline --no-progress --exclude-path node_modules --exclude-path site/machine/vendor '**/*.md'
+          fail: true
+          jobSummary: true
+
+      - name: lychee-outside
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --no-progress --scheme https --exclude-path node_modules --exclude-path site/machine/vendor '**/*.md'
+          fail: true
+          jobSummary: true
+
+      - name: jscpd
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          jscpd --ignore '**/node_modules/**,**/vendor/**,**/*.min.js,**/package-lock.json,**/*.md,**/*.json,**/*.glb' \
+            --reporters console --min-lines 12 --min-tokens 100 . | tee "$RUNNER_TEMP/jscpd.txt"
+          { echo "### jscpd: copies in the code (a warning, never blocks)"; echo '```'; cat "$RUNNER_TEMP/jscpd.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::jscpd lists copies in the run summary"
+
+      - name: knip
+        if: ${{ !cancelled() }}
+        run: knip --config "$TOOLS/knip.jsonc"
+
+      - name: shellcheck
+        if: ${{ !cancelled() }}
+        run: git ls-files -z '*.sh' '*.bash' | xargs -0 -r shellcheck
+
+      - name: publint
+        if: ${{ !cancelled() }}
+        run: |
+          # every package that is not private is published to npm
+          dirs=$(node -e 'for (const d of JSON.parse(require("fs").readFileSync("package.json","utf8")).workspaces) if (!JSON.parse(require("fs").readFileSync(d + "/package.json","utf8")).private) console.log(d)')
+          test -n "$dirs"
+          for dir in $dirs; do echo "publint $dir"; publint "$dir" || status=1; done
+          exit "${status:-0}"
