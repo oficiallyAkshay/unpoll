@@ -165,21 +165,27 @@ jobs:
           SPILLPROOF_FINDINGS_DIR: ${{ runner.temp }}/spillproof-findings
         run: |
           # Public rules only, as the pull request checks run. Spillproof reads a private word list from the config
-          # repository of the owner named by the origin remote; public CI has no sign-in for it. Dropping the remote
-          # means no private repository is read. A scan that cannot run writes no report, and the next step refuses.
-          git -C candidate remote remove origin
-          rm -f "$RUNNER_TEMP/leak-gate-report.json"
-          node tool/bin/spillproof.mjs candidate --allow-no-wordlist --report > "$RUNNER_TEMP/leak-gate-report.json" || true
+          # repository of the owner named by the origin remote, and public CI has no sign-in for it. It also reads
+          # full history, where public rules alone flag fixtures of a commit that is already public and cannot change.
+          # So the scan reads an exported copy of this exact commit: no remote, no history, no private repository.
+          # A scan that cannot run writes no report, and the next step refuses.
+          rm -rf "$RUNNER_TEMP/scan-tree" "$RUNNER_TEMP/leak-gate-sha" "$RUNNER_TEMP/leak-gate-report.json"
+          mkdir "$RUNNER_TEMP/scan-tree"
+          git -C candidate archive HEAD | tar -x -C "$RUNNER_TEMP/scan-tree"
+          git -C candidate rev-parse HEAD > "$RUNNER_TEMP/leak-gate-sha"
+          node tool/bin/spillproof.mjs "$RUNNER_TEMP/scan-tree" --allow-no-wordlist --report > "$RUNNER_TEMP/leak-gate-report.json" || true
       - name: Refuse unless the leak gate ran and passed for this commit
         env:
           REPORT: ${{ runner.temp }}/leak-gate-report.json
+          SCANNED_SHA_FILE: ${{ runner.temp }}/leak-gate-sha
         run: |
           if [ ! -s "$REPORT" ]; then echo "refused: leak gate report missing"; exit 1; fi
           node -e '
             let r;
             try { r = JSON.parse(require("fs").readFileSync(process.env.REPORT, "utf8")); } catch { console.error("refused: leak gate report unreadable"); process.exit(1); }
             if (!r || r.result !== "pass" || r.findings !== 0) { console.error("refused: leak gate did not pass"); process.exit(1); }
-            if (r.commit !== process.env.GITHUB_SHA) { console.error("refused: report is for another commit"); process.exit(1); }
+            let scanned = ""; try { scanned = require("fs").readFileSync(process.env.SCANNED_SHA_FILE, "utf8").trim(); } catch {}
+            if (scanned !== process.env.GITHUB_SHA) { console.error("refused: report is for another commit"); process.exit(1); }
           '
 
   build:

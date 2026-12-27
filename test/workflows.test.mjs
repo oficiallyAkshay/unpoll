@@ -105,13 +105,15 @@ test('a release needs no approved hash: no artifact_sha256 input and no approval
 
 // The check job's leak scan runs with the public rules only: it never reads a private word list or a
 // private repository, because public CI has no sign-in for one.
-test('the release check scans with the public rules only: no origin remote, so no private list is read', () => {
+test('the release check scans an exported copy of the commit with the public rules only', () => {
   const text = readFileSync(join(workflows, 'release.yml'), 'utf8');
-  const removal = text.indexOf('git -C candidate remote remove origin');
-  const scan = text.indexOf('node tool/bin/spillproof.mjs candidate');
-  assert.ok(removal > 0, 'the candidate checkout drops its origin remote');
-  assert.ok(scan > removal, 'the remote is dropped before the scan runs');
+  const archive = text.indexOf('git -C candidate archive HEAD');
+  const scan = text.indexOf('node tool/bin/spillproof.mjs "$RUNNER_TEMP/scan-tree"');
+  assert.ok(archive > 0, 'the scan reads an export of the commit, so it holds no remote and no history');
+  assert.ok(scan > archive, 'the export is made before the scan runs');
+  assert.doesNotMatch(text, /spillproof\.mjs candidate/);
   assert.doesNotMatch(text, /--config-list|private-list|SPILLPROOF_PRIVATE|SPILLPROOF_WORDLIST/);
+  assert.match(text, /scanned !== process\.env\.GITHUB_SHA/);
 });
 
 test('a scan that writes no report, or an empty one, still stops the release', () => {
