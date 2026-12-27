@@ -151,34 +151,6 @@ test("open migrates an older folder (one with no mark, or an older mark) and kee
   }
 });
 
-test("open migrates events journaled and quarantined in the envelope from before CloudEvents", async (t) => {
-  const dir = join(await scratch(t), "state");
-  const old = {
-    v: 1, id: "x", sequence: 0, source: "gmail", instance: "main", account: "a@b.c", entity: "inbox", kind: "created",
-    dedupKey: "k", occurredAt: "2026-01-01T00:00:00.000Z", receivedAt: "2026-01-01T00:00:01.000Z", dataType: "gmail.message",
-    data: { id: "m1" }, truncated: false, meta: {}, untrusted: true,
-  };
-  const stored = (sequence) => JSON.stringify({ v: 1, instance: "main", sequence, event: { ...old, sequence }, attempts: 0, nextAt: 0, queuedAt: 0, lastError: null });
-  await mkdir(join(dir, "journal", "main"), { recursive: true });
-  await mkdir(join(dir, "quarantine"), { recursive: true });
-  await writeFile(join(dir, "journal", "main", "000000000000.json"), stored(0));
-  await writeFile(join(dir, "quarantine", "main-000000000001.json"), stored(1));
-  await writeFile(join(dir, "journal", "main", "000000000002.json"), "{ half");
-  const state = await openState(dir);
-  const { entries, damaged } = await state.listEntries();
-  assert.equal(damaged.length, 1);
-  const [journaled] = entries;
-  const [held] = await state.listQuarantine();
-  for (const [entry, sequence] of [[journaled, 0], [held, 1]]) {
-    assert.equal(validateEvent(entry.event).ok, true, JSON.stringify(validateEvent(entry.event)));
-    assert.deepEqual(
-      [entry.event.type, entry.event.subject, entry.event.dedupkey, entry.event.sequence, entry.event.source, entry.event.dataschema],
-      ["created", "inbox", "k", sequence, "unpoll://gmail/main/a%40b.c", "urn:unpoll:dataschema:gmail.message"],
-    );
-    assert.equal("meta" in entry.event, false);
-  }
-});
-
 test("open refuses a folder written by a newer unpoll, and one whose mark is unreadable", async (t) => {
   const dir = join(await scratch(t), "state");
   await openState(dir);

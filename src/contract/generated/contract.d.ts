@@ -100,7 +100,6 @@ export interface Defaults {
 
 export declare const SCHEMA_VERSION: 1;
 export declare const ENVELOPE_FIELDS: readonly EnvelopeField[];
-export declare const OLD_INPUT_NAMES: Readonly<Record<string, keyof UnpollEvent>>;
 export declare function sourceUri(adapter: string, instance: string, account: string): string;
 export declare const REPLY_STATUSES: readonly ReplyStatus[];
 export declare const HOST_HOOKS: readonly HostHook[];

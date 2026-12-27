@@ -61,19 +61,6 @@ test("the kit fails a polling source whose events break the contract", async () 
   assert.match(report.results.at(-1).detail, /dataschema/);
 });
 
-test("the kit fails a polling source that still gives an old field name, and names the new one", async () => {
-  const old = {
-    apiVersion: 1,
-    create: (o) => {
-      const source = pollOnly.create(o);
-      return { ...source, toEvent: (c) => ({ ...source.toEvent(c), entity: "e" }) };
-    },
-  };
-  const report = await runKit(old, { change });
-  assert.deepEqual(failed(report), ["a change in the feed becomes events that keep the contract"]);
-  assert.match(report.results.at(-1).detail, /entity is not a field any more, use subject/);
-});
-
 test("the kit is the one exported from unpoll/testing", async () => {
   assert.equal((await import("../../src/testing/index.mjs")).runKit, runKit);
 });
