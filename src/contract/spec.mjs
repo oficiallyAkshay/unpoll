@@ -108,8 +108,8 @@ export const DEFAULTS = Object.freeze({
   pollIntervalMs: 60000,
   // The share of the poll interval a poll is spread by.
   jitter: 0.1,
-  // Deliveries tried before an event is quarantined.
-  maxAttempts: 8,
+  // Deliveries tried before an event is quarantined; 14 outlast a ten-minute outage.
+  maxAttempts: 14,
   // Events one sender address of one instance may make in one window; the rest
   // of that window is counted and not delivered. 0 turns the cap off.
   senderLimit: 20,

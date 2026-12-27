@@ -25,7 +25,7 @@ unpoll reads settings from four layers, later layers winning: built-in defaults,
 | bodyLimitBytes | | UNPOLL_BODY_LIMIT_BYTES | 65536 |
 | pollIntervalMs | --poll-interval-ms | UNPOLL_POLL_INTERVAL_MS | 60000 |
 | jitter | | UNPOLL_JITTER | 0.1 |
-| maxAttempts | --max-attempts | UNPOLL_MAX_ATTEMPTS | 8 |
+| maxAttempts | --max-attempts | UNPOLL_MAX_ATTEMPTS | 14 |
 | senderLimit | | UNPOLL_SENDER_LIMIT | 20 (0 turns the cap off) |
 | senderWindowMs | | UNPOLL_SENDER_WINDOW_MS | 600000 (10 minutes) |
 | backoff | | | base 1000 ms, factor 2, at most 300000 ms, jitter 0.2 |
@@ -84,3 +84,7 @@ Both templates name an alert command, `/usr/local/bin/handle-unpoll-alert`: writ
 ## State and health
 
 The state folder holds the journal of events not yet delivered, the quarantine, the saved snapshot of each polled feed, and a health report. It is created with owner-only permissions. Health is ok, degraded (events in quarantine, an event waiting over 10 minutes, or three polls in a row failing) or unhealthy (a failed write of the state). A health alert is raised each time the level changes, and again every 10 minutes while the level is degraded or unhealthy. Any other alert with the same code and message is passed on once every 10 minutes at most. A run that ends with a non-zero code saves the report as stopped, with that code, and `doctor` fails on it until a later run finds itself healthy.
+
+## A quarantined event
+
+An event that used all its attempts, or that your program refused for good, is moved to the `quarantine` folder inside the state folder, one `.json` file for each event, and a `quarantined` alert is raised. Nothing delivers a quarantined event again. A file whose name starts with `damaged-` is a saved file that could not be read. To inspect an event, open its file: it holds the event and `lastError`, the reason. To clear the alert, remove the file once you have dealt with the event; health is no longer degraded when the folder holds no event file.

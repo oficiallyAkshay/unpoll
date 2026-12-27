@@ -7,6 +7,7 @@ import { openState } from "../src/state/index.mjs";
 import { atomicWrite } from "../src/ports/index.mjs";
 import { createFakeClock, createFakeHost, createFakeRandom } from "../src/testing/index.mjs";
 import { scratch } from "./e2e/helpers.mjs";
+import { DEFAULTS } from "../src/contract/index.mjs";
 
 const input = (n, overrides = {}) => ({
   adapter: "example-source",
@@ -482,4 +483,35 @@ test("a flood from one sender address is capped per window, counted and alerted,
 
   const off = createPipeline({ state, host, clock, random: createFakeRandom(), senderLimit: 0 });
   for (let n = 200; n < 230; n += 1) assert.ok((await off.accept(input(n, { instance: "other", sender: "flood@example.org" }))).event);
+});
+
+test("with the default settings a ten-minute delivery outage quarantines nothing", async (t) => {
+  const state = await openState(join(await scratch(t), "state"));
+  const clock = createFakeClock();
+  const outageEnd = clock.now() + 10 * 60 * 1000;
+  const delivered = [];
+  const host = {
+    alerts: [],
+    logs: [],
+    async deliver(event) {
+      if (clock.now() < outageEnd) throw new Error("socket hang up");
+      delivered.push(event.data.n);
+      return { status: "delivered" };
+    },
+    alert(a) { host.alerts.push(a); },
+    log() {},
+  };
+  const pipeline = createPipeline({
+    state, host, clock, random: createFakeRandom(),
+    backoff: { ...DEFAULTS.backoff, jitter: 0 }, maxAttempts: DEFAULTS.maxAttempts,
+  });
+  await pipeline.accept(input(1));
+  await pipeline.accept(input(2));
+  for (let i = 0; i < 60 && delivered.length < 2; i += 1) {
+    const { nextDueAt } = await pipeline.tick();
+    if (nextDueAt !== null && nextDueAt > clock.now()) await clock.advance(nextDueAt - clock.now());
+  }
+  assert.deepEqual(delivered, [1, 2]);
+  assert.equal(await state.countQuarantine(), 0);
+  assert.equal(host.alerts.filter((a) => a.code === "quarantined").length, 0);
 });

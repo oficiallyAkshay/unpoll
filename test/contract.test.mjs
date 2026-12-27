@@ -112,7 +112,7 @@ test("the scan finds an unlisted code in each way of writing a raise", () => {
 });
 
 test("the retry and jitter defaults live in the contract", () => {
-  assert.deepEqual([DEFAULTS.maxAttempts, DEFAULTS.jitter], [8, 0.1]);
+  assert.deepEqual([DEFAULTS.maxAttempts, DEFAULTS.jitter], [14, 0.1]);
 });
 
 test("Alert.code is exactly the contract's alert codes", async () => {
