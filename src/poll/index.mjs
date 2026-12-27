@@ -1,5 +1,4 @@
-import { classifySource } from "../config/index.mjs";
-import { DEFAULTS } from "../contract/spec.mjs";
+import { classifySource, DEFAULTS } from "../contract/spec.mjs";
 import { pause, systemClock } from "../ports/clock.mjs";
 import { systemRandom } from "../ports/random.mjs";
 import { diffSnapshots, emptySnapshot } from "../snapshot/index.mjs";

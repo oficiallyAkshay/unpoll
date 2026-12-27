@@ -1,6 +1,4 @@
-export function codedError(code, message) {
-  return Object.assign(new Error(message), { code });
-}
+import { codedError } from "../ports/coded-error.mjs";
 
 // Read a request body as text, refusing more than limitBytes. The count is of
 // bytes actually read, never of a declared length. On overflow the buffer is
