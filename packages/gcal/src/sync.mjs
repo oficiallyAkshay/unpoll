@@ -40,22 +40,22 @@ const itemOf = (calendarId, event) => ({
 // its series and the start it no longer has. Other cancelled events are dropped.
 const kept = (event) => event.status !== "cancelled" || Boolean(event.recurringEventId);
 
-function listPage(client, calendarId, syncToken, pageToken) {
+function listPage(client, calendarId, syncToken, pageToken, signal) {
   const params = { calendarId, showDeleted: true, singleEvents: false, maxResults: 250 };
   if (syncToken) params.syncToken = syncToken;
   if (pageToken) params.pageToken = pageToken;
-  return client.events.list(params);
+  return client.events.list(params, { signal });
 }
 
 // Apply the changes since the stored sync token. The cursor, with its page
 // token while a listing is half read, marks the state changed when it moves.
-async function incremental({ client, calendarId, rec, cancelled, save }) {
+async function incremental({ client, calendarId, rec, cancelled, save, signal }) {
   const inputToken = rec.cursor.syncToken;
   const hash = hashToken(inputToken);
   let pageToken = rec.cursor.pageToken;
   let nextSyncToken;
   do {
-    const data = (await listPage(client, calendarId, inputToken, pageToken))?.data ?? {};
+    const data = (await listPage(client, calendarId, inputToken, pageToken, signal))?.data ?? {};
     let changed = false;
     for (const event of data.items ?? []) {
       if (kept(event)) {
@@ -79,13 +79,13 @@ async function incremental({ client, calendarId, rec, cancelled, save }) {
 
 // List everything and compare with what was held: an event that is gone counts
 // as cancelled, keyed by the sync token the resync started from.
-async function fullSync({ client, calendarId, rec, cancelled, save, now }) {
+async function fullSync({ client, calendarId, rec, cancelled, save, now, signal }) {
   const inputToken = rec.cursor?.syncToken;
   const fresh = {};
   let pageToken;
   let nextSyncToken;
   do {
-    const data = (await listPage(client, calendarId, undefined, pageToken))?.data ?? {};
+    const data = (await listPage(client, calendarId, undefined, pageToken, signal))?.data ?? {};
     for (const event of data.items ?? []) if (kept(event)) fresh[event.id] = itemOf(calendarId, event);
     pageToken = data.nextPageToken || undefined;
     if (data.nextSyncToken) nextSyncToken = data.nextSyncToken;

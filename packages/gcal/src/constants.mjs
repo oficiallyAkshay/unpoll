@@ -10,3 +10,6 @@ export const FULL_SYNC_INTERVAL_MS = DAY_MS;
 // events.list, events.watch and channels.stop call the Calendar API at the first;
 // the client built from the oauth setting gets its access token from the second.
 export const HOSTS = ["https://www.googleapis.com", "https://oauth2.googleapis.com"];
+
+// A refresh after a push has no poll around it, so it gets the poll's shortest limit.
+export const REFRESH_TIMEOUT_MS = 30000;
