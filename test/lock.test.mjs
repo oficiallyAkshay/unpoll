@@ -195,3 +195,34 @@ test("two takeovers of one stale lock end with exactly one holder", async (t) =>
   assert.equal(await readLockHolder(file), 222);
   assert.ok(readdirSync(dir).every((n) => n === "unpoll.lock"));
 });
+
+test("stress: two starts taking over one stale lock never both hold it", async (t) => {
+  const dir = await scratch(t);
+  const random = createFakeRandom();
+  const isAlive = (pid) => pid !== 999;
+  let both = 0;
+  for (let i = 0; i < 3000; i += 1) {
+    const file = join(dir, `unpoll-${i}.lock`);
+    await writeFile(file, "999");
+    const results = await Promise.allSettled([
+      acquireLock(file, { pid: 1001, isAlive, random }),
+      acquireLock(file, { pid: 1002, isAlive, random }),
+    ]);
+    if (results.every((r) => r.status === "fulfilled")) both += 1;
+    for (const r of results) if (r.status === "rejected") assert.equal(r.reason.code, "locked");
+    await rm(file, { force: true });
+  }
+  assert.equal(both, 0);
+  assert.deepEqual((await readdir(dir)).filter((n) => n.includes("takeover")), []);
+});
+
+test("a takeover guard left by a dead process is cleared and the stale lock is still taken over", async (t) => {
+  const dir = await scratch(t);
+  const file = join(dir, "unpoll.lock");
+  await writeFile(file, "999");
+  await writeFile(`${file}.takeover`, "998");
+  const lock = await acquireLock(file, { pid: 5, isAlive: (pid) => pid === 5 });
+  assert.equal(await readLockHolder(file), 5);
+  assert.deepEqual(await readdir(dir), ["unpoll.lock"]);
+  await lock.release();
+});

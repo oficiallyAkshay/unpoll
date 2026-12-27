@@ -106,24 +106,47 @@ export async function liveLockHolder(path, { isAlive = processIsAlive, bootId } 
 export async function acquireLock(path, { pid = process.pid, isAlive = processIsAlive, random = systemRandom, bootId } = {}) {
   if (bootId === undefined) bootId = await currentBootId();
   const record = bootId ? `${pid}\n${bootId}` : String(pid);
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    if (await tryLink(path, record, random)) {
-      return {
-        async release() {
-          if ((await readLockHolder(path)) === pid) await unlink(path).catch(() => {});
-        },
-      };
-    }
+  const guard = `${path}.takeover`;
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    if (await tryLink(path, record, random)) return lockHandle(path, pid);
     const found = await readLockRecord(path);
     if (found === null) continue;
     const holder = await holderOf(path, found, bootId, isAlive);
     if (holder) {
       throw Object.assign(codedError("locked", `another unpoll process (${holder}) holds the lock`), { holder });
     }
-    // Unlink only the record judged dead: a second start may have replaced it
-    // with its own fresh lock since it was read.
-    const now = await readLockRecord(path);
-    if (now && now.pid === found.pid && now.bootId === found.bootId) await unlink(path).catch(() => {});
+    // Only the start that holds the takeover guard may remove the dead record,
+    // so a second start cannot unlink the fresh lock the first one just made.
+    if (!(await tryLink(guard, record, random))) {
+      // A guard left by a dead process is cleared like a dead lock; a live one
+      // means another start is taking over: wait and look again.
+      const guardRecord = await readLockRecord(guard);
+      if (guardRecord && !(await holderOf(guard, guardRecord, bootId, isAlive))) {
+        const again = await readLockRecord(guard);
+        if (again && again.pid === guardRecord.pid && again.bootId === guardRecord.bootId) await unlink(guard).catch(() => {});
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, 2));
+      }
+      continue;
+    }
+    try {
+      // Judge again under the guard: the record may be a fresh lock by now.
+      const now = await readLockRecord(path);
+      if (now && now.pid === found.pid && now.bootId === found.bootId) {
+        await unlink(path).catch(() => {});
+        if (await tryLink(path, record, random)) return lockHandle(path, pid);
+      }
+    } finally {
+      await unlink(guard).catch(() => {});
+    }
   }
   throw codedError("locked", "could not take the lock");
+}
+
+function lockHandle(path, pid) {
+  return {
+    async release() {
+      if ((await readLockHolder(path)) === pid) await unlink(path).catch(() => {});
+    },
+  };
 }
