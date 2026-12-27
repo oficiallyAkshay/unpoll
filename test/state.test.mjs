@@ -203,3 +203,43 @@ test("open uses the given write and remove and the real ones by default", async 
   await state.dropEntry(entry(1));
   assert.deepEqual(calls, ["write", "remove"]);
 });
+
+test("a stray file in the quarantine is neither listed nor counted, and the pipeline starts", async (t) => {
+  const dir = join(await scratch(t), "state");
+  const state = await openState(dir);
+  await state.quarantineEntry(entry(1));
+  await writeFile(join(dir, "quarantine", ".DS_Store"), "\u0000\u0001 not json");
+  assert.equal(await state.countQuarantine(), 1);
+  assert.equal((await state.listQuarantine()).length, 1);
+  const { createPipeline } = await import("../src/pipeline/index.mjs");
+  const { createFakeClock, createFakeHost, createFakeRandom } = await import("../src/testing/index.mjs");
+  const pipeline = createPipeline({ state, host: createFakeHost(), clock: createFakeClock(), random: createFakeRandom() });
+  await pipeline.recover();
+});
+
+for (const [kind, bad] of [
+  ["snapshot", { items: "no" }],
+  ["cursor", null],
+  ["instance", { sequence: "x", seen: 1 }],
+  ["health", ["not", "an", "object"]],
+]) {
+  test(`a damaged ${kind} value is set aside with an alert and the kind starts empty`, async (t) => {
+    const dir = join(await scratch(t), "state");
+    const told = [];
+    const state = await openState(dir, { onDamaged: (name) => told.push(name) });
+    await mkdir(join(dir, kind), { recursive: true });
+    // Unreadable text, then a readable value of the wrong shape.
+    for (const text of ["{ half", JSON.stringify(bad)]) {
+      if (kind === "cursor" && text === "null") continue;
+      await writeFile(join(dir, kind, "main.json"), text);
+      assert.equal(await state.get(kind, "main"), null);
+      assert.equal(await state.get(kind, "main"), null);
+    }
+    const expected = kind === "cursor" ? 1 : 2;
+    assert.equal(told.length, expected);
+    assert.ok(told.every((n) => n === `damaged-${kind}-main.json`));
+    assert.equal((await readdir(join(dir, "quarantine"))).includes(`damaged-${kind}-main.json`), true);
+    await state.put(kind, "main", kind === "instance" ? { sequence: 1, seen: [] } : kind === "snapshot" ? { items: {}, rev: 0 } : { ok: 1 });
+    assert.notEqual(await state.get(kind, "main"), null);
+  });
+}
