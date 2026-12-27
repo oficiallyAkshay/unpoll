@@ -1,8 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>unpoll machine</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;font:13px/1.4 system-ui,sans-serif;color:#1c1c1f;background:radial-gradient(ellipse at 50% 42%,#f1efea 0%,#d9d6cf 100%)}#c{width:100%;height:100%;display:block}
-#cap{position:absolute;left:20px;top:16px;max-width:560px}#cap h1{margin:0;letter-spacing:.14em;font-size:12px}#cap div{color:#4d5160;margin-top:4px}#cr{position:absolute;right:16px;bottom:10px;font-size:11px;color:#6b6a63}.bare #cap,.bare #cr{display:none}</style><script>if(new URLSearchParams(location.search).has('bare'))document.documentElement.classList.add('bare')</script></head><body>
+#cap{position:absolute;left:20px;top:16px;max-width:560px}#cap h1{margin:0;letter-spacing:.14em;font-size:12px}#cap div{color:#4d5160;margin-top:4px}#cr{position:absolute;right:16px;bottom:10px;font-size:11px;color:#6b6a63}.bare #cap,.bare #cr{display:none}#fail{position:absolute;left:0;right:0;top:45%;text-align:center;font-size:14px;color:#4d5160}</style><script>window.unpollFail=function(){var d=document.getElementById('fail');if(d)d.hidden=false};addEventListener('error',function(e){if(e.target&&e.target.tagName==='SCRIPT')window.unpollFail()},true);if(new URLSearchParams(location.search).has('bare'))document.documentElement.classList.add('bare')</script></head><body>
 <main><canvas id="c"></canvas><div id="cap"><h1>UNPOLL</h1><div>Items queue on one belt. One at a time stops in the chamber, takes two lasers and leaves in one shape.</div></div>
-<div id="cr">Belts: Kenney Factory Kit (CC0), recoloured</div></main>
+<div id="fail" hidden>The drawing could not load</div><div id="cr">Belts: Kenney Factory Kit (CC0), recoloured</div></main>
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
 <script type="module">
 import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -24,7 +24,7 @@ const XC=4*K, ZT=2*K, X0=-2.4, XEND=11*K, XCH=8*K, ZOUT=100, XHOLD=6*K, XGATE=6.
 const LZ=[3,0];                              // lane 0 Gmail runs straight into the cross, lane 1 Calendar turns in
 // ---- kit conveyor pieces, widened, tinted to the Floor belt (dark belt, light rails) ----
 const L=new GLTFLoader();const cache={};
-await Promise.all(['conveyor-sides','conveyor-corner','conveyor-sides-cross','structure-medium'].map(n=>new Promise(r=>L.load('models/'+n+'.glb',g=>{cache[n]=g.scene;r()},undefined,r))));
+await Promise.all(['conveyor-sides','conveyor-corner','conveyor-sides-cross','structure-medium'].map(n=>new Promise(r=>L.load('models/'+n+'.glb',g=>{cache[n]=g.scene;r()},undefined,()=>{window.unpollFail();r()}))));
 const CLEAN={rail:'#f6f8f7',belt:'#dde8e6',slat:'#9fd8d0'};
 const beltMat=(thr,rail=PAL.rail,bel='vec3(.347,.309,.238)')=>{const m=new T.MeshLambertMaterial({color:rail});m.onBeforeCompile=sh=>{
  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vY;varying float vNy;').replace('#include <begin_vertex>','#include <begin_vertex>\nvY=position.y;vNy=normal.y;');
