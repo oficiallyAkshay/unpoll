@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, writeFileSync, rmSync } from "node:fs";
 import { readdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { uptime } from "node:os";
 import { join } from "node:path";
@@ -173,4 +174,24 @@ test("acquireLock with default options uses this process", async (t) => {
   assert.equal(await readLockHolder(file), process.pid);
   await assert.rejects(acquireLock(file), { code: "locked", holder: process.pid });
   await lock.release();
+});
+
+test("two takeovers of one stale lock end with exactly one holder", async (t) => {
+  const dir = await scratch(t);
+  const file = join(dir, "unpoll.lock");
+  await writeFile(file, "999");
+  // While B judges the stale record dead, A takes the lock over and writes its own.
+  let raced = false;
+  const isAlive = (pid) => {
+    if (pid === 999 && !raced) {
+      raced = true;
+      rmSync(file);
+      writeFileSync(file, "222");
+      return false;
+    }
+    return pid === 222;
+  };
+  await assert.rejects(acquireLock(file, { pid: 333, isAlive }), { code: "locked", holder: 222 });
+  assert.equal(await readLockHolder(file), 222);
+  assert.ok(readdirSync(dir).every((n) => n === "unpoll.lock"));
 });

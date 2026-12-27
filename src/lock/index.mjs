@@ -120,7 +120,10 @@ export async function acquireLock(path, { pid = process.pid, isAlive = processIs
     if (holder) {
       throw Object.assign(codedError("locked", `another unpoll process (${holder}) holds the lock`), { holder });
     }
-    await unlink(path).catch(() => {});
+    // Unlink only the record judged dead: a second start may have replaced it
+    // with its own fresh lock since it was read.
+    const now = await readLockRecord(path);
+    if (now && now.pid === found.pid && now.bootId === found.bootId) await unlink(path).catch(() => {});
   }
   throw codedError("locked", "could not take the lock");
 }
