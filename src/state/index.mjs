@@ -283,7 +283,28 @@ export async function openState(
     async listQuarantine() {
       const held = [];
       for (const file of (await readdir(quarantineDir)).sort()) {
-        if (isHeldFile(file)) held.push(await readJson(join(quarantineDir, file)));
+        if (!isHeldFile(file)) continue;
+        const path = join(quarantineDir, file);
+        let event = null;
+        let ok = true;
+        try {
+          event = await readJson(path);
+          ok = event === null || isObject(event);
+        } catch (err) {
+          if (err instanceof SyntaxError) ok = false;
+          else throw err;
+        }
+        if (ok) {
+          if (event !== null) held.push(event);
+          continue;
+        }
+        const damaged = `damaged-${file}`;
+        await rename(path, join(quarantineDir, damaged));
+        try {
+          onDamaged(damaged);
+        } catch {
+          // A broken alert hook must not stop recovery.
+        }
       }
       return held;
     },
