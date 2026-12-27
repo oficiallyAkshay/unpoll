@@ -243,3 +243,19 @@ for (const [kind, bad] of [
     assert.notEqual(await state.get(kind, "main"), null);
   });
 }
+
+test("a held event file that cannot be parsed is set aside with an alert and the list goes on", async (t) => {
+  const dir = join(await scratch(t), "state");
+  const told = [];
+  const state = await openState(dir, { onDamaged: (name) => told.push(name) });
+  const good = makeEvent({ instance: "main", sequence: 2 });
+  await writeFile(join(dir, "quarantine", "000000000001.json"), "{cut sh");
+  await writeFile(join(dir, "quarantine", "000000000002.json"), JSON.stringify(good));
+  await writeFile(join(dir, "quarantine", "000000000003.json"), "[1]");
+  assert.deepEqual(await state.listQuarantine(), [good]);
+  assert.deepEqual(told, ["damaged-000000000001.json", "damaged-000000000003.json"]);
+  assert.equal(await state.countQuarantine(), 1);
+  assert.equal(await readFile(join(dir, "quarantine", "damaged-000000000001.json"), "utf8"), "{cut sh");
+  assert.deepEqual(await state.listQuarantine(), [good]);
+  assert.equal(told.length, 2);
+});
