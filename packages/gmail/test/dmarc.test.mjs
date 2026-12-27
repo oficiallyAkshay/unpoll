@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkDmarc, domainOf } from "../src/dmarc.mjs";
+import { addressOf, checkDmarc, domainOf } from "../src/dmarc.mjs";
 import { addr } from "./helpers.mjs";
 
 const headers = (from, ...results) => [
@@ -45,4 +45,15 @@ test("only the dmarc part of the header counts: text in a comment or a quoted se
   assert.equal(checkDmarc(headers(addr("a"), inQuote)).result, "fail");
   const noDmarcPart = "mx.google.com; dkim=pass (dmarc=pass header.from=example.org) header.i=@example.org";
   assert.equal(checkDmarc(headers(addr("a"), noDmarcPart)).result, "none");
+});
+
+test("addressOf and domainOf return fast on a hostile sender of many @ signs and <", () => {
+  const hostile = "@".repeat(10000) + "<".repeat(10000);
+  for (const read of [addressOf, domainOf]) {
+    const start = process.hrtime.bigint();
+    read(hostile);
+    assert.ok(Number(process.hrtime.bigint() - start) / 1e6 < 50);
+  }
+  assert.equal(addressOf(`Name <${addr("a", "Example.ORG")}>`), addr("a", "example.org"));
+  assert.equal(addressOf("no address"), "");
 });
