@@ -3,7 +3,7 @@ import { describeIssues, validateEvent, validateReply } from "../contract/valida
 import { createBackoff } from "../ports/backoff.mjs";
 import { systemClock } from "../ports/clock.mjs";
 import { systemRandom } from "../ports/random.mjs";
-import { codedError } from "../shell/read-body.mjs";
+import { codedError } from "../ports/coded-error.mjs";
 
 const DEFAULT_SEEN_LIMIT = 1000;
 

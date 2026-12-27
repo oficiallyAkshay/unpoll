@@ -1,7 +1,9 @@
 import { runCommand, describeFailure } from "../delivery/command.mjs";
+import { DEFAULT_REPEAT_MS } from "../contract/spec.mjs";
 import { systemClock } from "../ports/clock.mjs";
 
-export const DEFAULT_REPEAT_MS = 10 * 60 * 1000;
+export { DEFAULT_REPEAT_MS };
+
 // Health times its own repeats (once per DEFAULT_REPEAT_MS, reset by a change of
 // level), so each of its alerts is passed on.
 const HEALTH_CODES = new Set(["degraded", "unhealthy", "recovered"]);

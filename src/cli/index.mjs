@@ -9,7 +9,7 @@ import { EXIT_CODES, EXIT_MEANINGS } from "../contract/spec.mjs";
 import { parseCommand } from "../delivery/index.mjs";
 import { ALERT_COMMAND_ENV, CONFIG_ENV, DELIVER_COMMAND_ENV } from "../ports/env-names.mjs";
 import { installShutdown, startUnpoll } from "../run/index.mjs";
-import { codedError } from "../shell/read-body.mjs";
+import { codedError } from "../ports/coded-error.mjs";
 import { formatChecks, runDoctor } from "./doctor.mjs";
 
 const USAGE = `usage: unpoll <command> [options]

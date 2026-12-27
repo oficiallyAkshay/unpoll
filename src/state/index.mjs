@@ -2,7 +2,7 @@ import { chmod, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { atomicWrite } from "../ports/atomic-write.mjs";
 import { systemRandom } from "../ports/random.mjs";
-import { codedError } from "../shell/read-body.mjs";
+import { codedError } from "../ports/coded-error.mjs";
 
 const DIR_MODE = 0o700;
 

@@ -11,6 +11,10 @@ const ADAPTER_CALL = /(?<!JSON)\.(poll|toEvent|parse|toInputs)\s*\(/;
 const SOURCE_SIDE = ["poll", "snapshot", "auth", "config"];
 
 // files: { "src/a/b.mjs": text }. Returns the rules each file breaks.
+// Core parts hold the rules; they never reach out to the shell, config, alerts, cli or run.
+const CORE = ["state", "lock", "pipeline", "poll", "health", "snapshot", "ports"];
+const OUTER = ["shell", "config", "alerts", "cli", "run"];
+
 export function findViolations(files) {
   const found = [];
   for (const [file, source] of Object.entries(files)) {
@@ -23,6 +27,7 @@ export function findViolations(files) {
       const targetArea = target.split("/")[1];
       if (area !== "testing" && targetArea === "testing") add("no-testing-in-production", spec);
       if (area === "contract" && targetArea !== "contract") add("contract-stands-alone", spec);
+      if (CORE.includes(area) && OUTER.includes(targetArea)) add("core-stays-inside", spec);
       if ((area === "delivery" || area === "alerts") && SOURCE_SIDE.includes(targetArea)) add("no-source-side-import", spec);
     }
     if ((area === "delivery" || area === "alerts") && ADAPTER_CALL.test(source)) add("no-adapter-call", "calls a source method");
@@ -49,6 +54,7 @@ test("a planted violation is found, one rule at a time", () => {
     "src/delivery/bad.mjs": 'import { createPoller } from "../poll/index.mjs";\nexport const go = (source) => source.poll();\n',
     "src/alerts/bad.mjs": 'import { loadSource } from "../config/index.mjs";\n',
     "src/run/bad.mjs": 'import { makeEvent } from "../testing/index.mjs";\nimport pg from "pg";\n',
+    "src/state/bad.mjs": 'import { codedError } from "../shell/read-body.mjs";\n',
     "src/contract/bad.mjs": 'import { openState } from "../state/index.mjs";\n',
   };
   const rules = findViolations(planted).map((v) => `${v.file} ${v.rule}`);
@@ -59,6 +65,7 @@ test("a planted violation is found, one rule at a time", () => {
     "src/delivery/bad.mjs no-source-side-import",
     "src/run/bad.mjs no-packages",
     "src/run/bad.mjs no-testing-in-production",
+    "src/state/bad.mjs core-stays-inside",
   ]);
 });
 
