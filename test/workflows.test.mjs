@@ -77,7 +77,7 @@ test('the release workflow offers exactly the packages of the family', () => {
 
 test('the repository holds one workflow of each kind and one Dependabot config', () => {
   const files = readdirSync(workflows).sort();
-  assert.deepEqual(files, ['ci.yml', 'clonometer.yml', 'codeql.yml', 'footfall.yml', 'pages.yml', 'release.yml']);
+  assert.deepEqual(files, ['ci.yml', 'clonometer.yml', 'codeql.yml', 'footfall.yml', 'pages.yml', 'release.yml', 'repo-checks.yml']);
   const named = files.map((f) => readFileSync(join(workflows, f), 'utf8').match(/^name: (.+)$/m)[1]);
   assert.equal(new Set(named).size, named.length, 'each workflow has its own name');
   assert.ok(existsSync(join(root, '.github/dependabot.yml')));
