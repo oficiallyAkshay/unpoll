@@ -148,6 +148,7 @@ h2{margin:0 0 10px;font-weight:800;font-size:clamp(26px,2.8vw,38px);line-height:
 .free i{width:9px;height:9px;border-radius:50%;background:var(--teal)}.free.over i{background:var(--blue)}
 .foot{position:relative;z-index:3;background:var(--card);border-top:1px solid var(--line);padding:28px var(--pad) 40px;display:flex;flex-wrap:wrap;gap:16px 48px;justify-content:space-between;font-size:14px;color:var(--mute)}
 .foot .wm{font-weight:800;font-size:20px;color:var(--ink);letter-spacing:-.02em;margin-right:10px}
+.foot a,.oss a{color:inherit;text-decoration:underline;text-underline-offset:3px}.foot a:focus-visible,.oss a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .foot b{color:var(--ink);font-weight:600;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;display:block}
 .metrics{display:flex;gap:30px;flex-wrap:wrap}
 /* sources: one card for each released adapter, one line for each one not released */
@@ -227,7 +228,7 @@ h2{margin:0 0 10px;font-weight:800;font-size:clamp(26px,2.8vw,38px);line-height:
   <iframe id="machine" src="machine/index.html?bare" title="The unpoll machine. Changes from Gmail and Calendar ride belts, are zapped one at a time and leave as one shape."></iframe>
   <img src="img/poster.png" alt="The unpoll machine">
 </div>
-<div class="top"><div class="mast"><div class="mark">unpoll</div><div class="oss"><b>Open source and free.</b><span class="more"> MIT licence. In development.</span></div></div></div>
+<div class="top"><div class="mast"><div class="mark">unpoll</div><div class="oss"><b>Open source and free.</b><span class="more"> MIT licence. In development. <a href="https://github.com/oficiallyAkshay/unpoll">Source on GitHub</a>.</span></div></div></div>
 
 <main>
   <section class="beat first hero" data-view="hero">
@@ -416,7 +417,7 @@ h2{margin:0 0 10px;font-weight:800;font-size:clamp(26px,2.8vw,38px);line-height:
 
 <footer class="foot">
   <div><span class="wm">unpoll</span>a personal open source project</div>
-  <div>MIT licence.</div>
+  <div>MIT licence. <a href="https://github.com/oficiallyAkshay/unpoll">Source on GitHub</a>.</div>
 </footer>
 
 <script>
