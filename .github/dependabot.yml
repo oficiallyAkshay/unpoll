@@ -10,3 +10,12 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # The tools of the repo-checks workflow: the npm tools (package.json) and the Python tools (requirements.txt).
+  - package-ecosystem: npm
+    directory: /.github/repo-checks
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /.github/repo-checks
+    schedule:
+      interval: weekly
