@@ -68,6 +68,13 @@
         "disallowed-file"
       ],
       "reason": "the config file of the type-check tool that CI runs on each package"
+    },
+    {
+      "glob": ".github/repo-checks/knip.jsonc",
+      "rules": [
+        "disallowed-file"
+      ],
+      "reason": "the config file of the dead-code check that runs on pull requests"
     }
   ]
 }
