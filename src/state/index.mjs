@@ -85,6 +85,19 @@ const readJson = async (path) => {
   }
 };
 
+// What each saved kind must look like. A kind not listed here is not checked.
+const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const SHAPES = {
+  snapshot: (v) => isObject(v) && isObject(v.items),
+  cursor: (v) => v !== null && v !== undefined,
+  instance: (v) => isObject(v) && (v.sequence === undefined || Number.isSafeInteger(v.sequence)) && (v.seen === undefined || Array.isArray(v.seen)),
+  health: isObject,
+};
+
+// A file of the quarantine that holds an event: stray files (.DS_Store) and the
+// damaged- files are not events. The list and the count both use this.
+const isHeldFile = (f) => f.endsWith(".json") && !f.startsWith(".") && !f.startsWith("damaged-");
+
 // One saved value, or null. It only reads, so it is safe beside a running unpoll;
 // openState is not, as opening sweeps files that process may be writing.
 export const readValue = async (dir, kind, name) => readJson(statePath(dir, kind, name));
@@ -96,7 +109,11 @@ export const readValue = async (dir, kind, name) => readJson(statePath(dir, kind
 // short at an exact point.
 export async function openState(
   dir,
-  { write = (path, data) => atomicWrite(path, data, { random: systemRandom }), remove = (path) => rm(path, { force: true }) } = {},
+  {
+    write = (path, data) => atomicWrite(path, data, { random: systemRandom }),
+    remove = (path) => rm(path, { force: true }),
+    onDamaged = () => {},
+  } = {},
 ) {
   const journalDir = join(dir, "journal");
   const quarantineDir = join(dir, "quarantine");
@@ -147,8 +164,28 @@ export async function openState(
   return {
     dir,
 
+    // A value that cannot be read or has the wrong shape for its kind is moved
+    // to the quarantine as a damaged- file and reported; the kind starts empty.
     async get(kind, name) {
-      return readValue(dir, kind, name);
+      const path = statePath(dir, kind, name);
+      let value = null;
+      let ok = true;
+      try {
+        value = await readJson(path);
+        ok = value === null || !SHAPES[kind] || SHAPES[kind](value);
+      } catch (err) {
+        if (err instanceof SyntaxError) ok = false;
+        else throw err;
+      }
+      if (ok) return value;
+      const damaged = `damaged-${kind}-${safe(name)}.json`;
+      await rename(path, join(quarantineDir, damaged));
+      try {
+        onDamaged(damaged);
+      } catch {
+        // A broken alert hook must not stop the poll.
+      }
+      return null;
     },
 
     async put(kind, name, value) {
@@ -240,13 +277,13 @@ export async function openState(
 
     // How many events listQuarantine() would give, from the file names alone.
     async countQuarantine() {
-      return (await readdir(quarantineDir)).filter((f) => f.endsWith(".json") && !f.startsWith(".") && !f.startsWith("damaged-")).length;
+      return (await readdir(quarantineDir)).filter(isHeldFile).length;
     },
 
     async listQuarantine() {
       const held = [];
       for (const file of (await readdir(quarantineDir)).sort()) {
-        if (!file.startsWith("damaged-")) held.push(await readJson(join(quarantineDir, file)));
+        if (isHeldFile(file)) held.push(await readJson(join(quarantineDir, file)));
       }
       return held;
     },
