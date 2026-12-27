@@ -135,3 +135,21 @@ test('a scan that writes no report, or an empty one, still stops the release', (
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('ci has no scope job and its test matrix lists every workspace', () => {
+  const ci = readFileSync(join(workflows, 'ci.yml'), 'utf8');
+  assert.doesNotMatch(ci, /^ {2}scope:/m, 'the scope job is gone');
+  assert.doesNotMatch(ci, /needs\.scope|needs: *\[?scope/, 'nothing waits on a scope job');
+  const block = ci.match(/matrix:\n([\s\S]*?)\n {4}defaults:/)?.[1] ?? '';
+  const listed = [...block.matchAll(/dir:\s*"?([^"\s}]+)"?/g)].map((m) => m[1]);
+  const missing = packages.filter((p) => !listed.includes(p.dir)).map((p) => p.dir);
+  assert.deepEqual(missing, [], `workspaces missing from the ci test matrix: ${missing.join(', ')}`);
+  assert.equal(listed.length, packages.length, 'the matrix lists no other directory');
+});
+
+test('codeql has no guard job and analyze skips only a private repository', () => {
+  const codeql = readFileSync(join(workflows, 'codeql.yml'), 'utf8');
+  assert.doesNotMatch(codeql, /^ {2}guard:/m);
+  assert.doesNotMatch(codeql, /needs: *guard/);
+  assert.match(codeql, /if: github\.event\.repository\.private == false/);
+});

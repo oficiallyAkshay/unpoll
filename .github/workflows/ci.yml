@@ -1,9 +1,6 @@
 # CI for the whole package family: the core (unpoll, the root package) and every adapter under packages/.
-# Jobs: scope picks the packages to test, test runs once for each of them,
-# and the aggregate job `ci` is the one required status check on main.
-# Scope: a push to main tests every package. A pull request that changes a file outside every adapter folder
-# (the core, the workflows, the lockfile) tests every package; one that changes only adapters tests the core,
-# those adapters and every package that depends on them (.github/scripts/packages.mjs).
+# Jobs: test runs once for each package (the matrix lists every workspace; a test fails when one is missing),
+# and the aggregate job `ci` is the one required status check on main. Every run tests every package.
 # Each package job installs from the committed lockfile, runs the package's tests, lints its files (node --check), installs its tarball in a scratch directory, checks its types (attw) and its packed size.
 # The repository checks (Spillproof, actionlint, publint and the rest) run in the repo-checks workflow, once for
 # each pull request. The release workflow keeps the full scan. Read-only token, no secrets, no publish.
@@ -23,38 +20,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  scope:
-    runs-on: ubuntu-latest
-    outputs:
-      packages: ${{ steps.scope.outputs.packages }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Pick the packages to test
-        id: scope
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          if [ "$EVENT" = "pull_request" ]; then
-            git diff --name-only "$BASE...$HEAD" > "$RUNNER_TEMP/changed.txt"
-            echo "changed files:"; cat "$RUNNER_TEMP/changed.txt"
-            node .github/scripts/packages.mjs scope "$RUNNER_TEMP/changed.txt"
-          else
-            node .github/scripts/packages.mjs scope
-          fi
-
   test:
-    needs: scope
     name: test (${{ matrix.package.name }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        package: ${{ fromJSON(needs.scope.outputs.packages) }}
+        package:
+          - { name: unpoll, dir: . }
+          - { name: unpoll-gmail, dir: packages/gmail }
+          - { name: unpoll-gcal, dir: packages/gcal }
+          - { name: unpoll-gcontacts, dir: packages/gcontacts }
+          - { name: unpoll-imessage, dir: packages/imessage }
+          - { name: unpoll-whatsapp, dir: packages/whatsapp }
     defaults:
       run:
         working-directory: ${{ matrix.package.dir }}
@@ -113,7 +91,7 @@ jobs:
 
   ci:
     if: always()
-    needs: [scope, test]
+    needs: [test]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed
