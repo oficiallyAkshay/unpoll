@@ -85,32 +85,6 @@ test("accept refuses an event that breaks the contract and saves nothing", async
   assert.equal((await state.listEntries()).entries.length, 0);
 });
 
-test("an input with an old field name is refused with the new field named, and nothing is saved", async (t) => {
-  const { state, pipeline } = await setup(t);
-  const renamed = {
-    v: "specversion",
-    kind: "type",
-    entity: "subject",
-    occurredAt: "time",
-    receivedAt: "recordedtime",
-    dedupKey: "dedupkey",
-    dataType: "dataschema",
-    meta: "data",
-  };
-  for (const [old, now] of Object.entries(renamed)) {
-    await assert.rejects(pipeline.accept(input(1, { [old]: "x" })), (err) => {
-      assert.equal(err.code, "invalid-event");
-      assert.deepEqual(err.issues, [{ path: old, message: `is not a field any more, use ${now}` }]);
-      assert.match(err.message, new RegExp(`${old} is not a field any more, use ${now}`));
-      return true;
-    });
-  }
-  // Every old name at once is reported together; nothing is mapped.
-  const all = Object.fromEntries(Object.keys(renamed).map((k) => [k, "x"]));
-  await assert.rejects(pipeline.accept(input(1, all)), (err) => err.issues.length === Object.keys(renamed).length);
-  assert.equal((await state.listEntries()).entries.length, 0);
-});
-
 test("the same dedup key is accepted once, even after delivery", async (t) => {
   const { host, pipeline } = await setup(t);
   assert.equal((await pipeline.accept(input(1))).duplicate, false);

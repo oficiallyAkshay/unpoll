@@ -93,8 +93,7 @@ test("the checker finds what the official schema forbids, so a pass means someth
   assert.deepEqual(check(official, missing), ["$.specversion is required"]);
 });
 
-test("unpoll's own schema refuses the old names and an object extension", () => {
-  assert.deepEqual(check(own, { ...makeEvent(), kind: "created" }), ["$.kind is not allowed"]);
+test("unpoll's own schema refuses an object extension and a wrong version", () => {
   assert.deepEqual(check(own, { ...makeEvent(), meta: {} }), ["$.meta is not allowed"]);
   assert.notDeepEqual(check(own, makeEvent({ specversion: "0.3" })), []);
 });

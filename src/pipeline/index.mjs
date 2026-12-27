@@ -1,4 +1,4 @@
-import { DEFAULTS, OLD_INPUT_NAMES, sourceUri } from "../contract/spec.mjs";
+import { DEFAULTS, sourceUri } from "../contract/spec.mjs";
 import { describeIssues, validateEvent, validateReply } from "../contract/validate.mjs";
 import { createBackoff } from "../ports/backoff.mjs";
 import { systemClock } from "../ports/clock.mjs";
@@ -210,10 +210,6 @@ export function createPipeline({
     const refuse = (issues) => {
       return Object.assign(codedError("invalid-event", `event does not match the contract: ${describeIssues(issues)}`), { issues });
     };
-    const stale = Object.keys(OLD_INPUT_NAMES).filter((name) => Object.hasOwn(input ?? {}, name));
-    if (stale.length) {
-      throw refuse(stale.map((name) => ({ path: name, message: `is not a field any more, use ${OLD_INPUT_NAMES[name]}` })));
-    }
     const named = typeof instance === "string" && instance !== "";
     const record = (named && (await state.get("instance", instance))) || { sequence: 0, seen: [] };
     // The adapter is the name of the source module; the event's source is a URI.
