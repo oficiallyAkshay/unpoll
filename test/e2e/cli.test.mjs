@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { mkdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
 import { uptime } from "node:os";
 import { join } from "node:path";
 import { exitCodeFor, main } from "../../src/cli/index.mjs";
@@ -266,6 +267,36 @@ test("a run refused for a held lock or a settings fault runs the alert command o
   await rm(out);
   assert.equal(await main(["doctor", "--deliver-command", NODE, "--alert-command", alert], io().opts), 3);
   await assert.rejects(readFile(out, "utf8"), { code: "ENOENT" });
+});
+
+test("a start with the push port taken or the state folder unwritable exits 3 and runs the alert once", async (t) => {
+  const dir = await scratch(t);
+  const out = join(dir, "alerts.txt");
+  const alert = JSON.stringify([process.execPath, await writeProgram(dir, "alert.mjs", recorder(out))]);
+  const alerts = async () => (await readFile(out, "utf8")).trim().split("\n").map((line) => JSON.parse(line));
+  const module = join(process.cwd(), "src/testing/kit/push-group.mjs");
+  const blocker = createServer();
+  await new Promise((resolve) => blocker.listen(0, "127.0.0.1", resolve));
+  t.after(() => blocker.close());
+  const settings = async (name, extra) => {
+    const file = join(dir, name);
+    await writeFile(file, JSON.stringify({ host: "127.0.0.1", sources: [{ name: "feed", instance: "main", module }], ...extra }));
+    return ["run", "--config", file, "--deliver-command", NODE, "--alert-command", alert];
+  };
+  const env = { PATH: process.env.PATH, UNPOLL_TOKEN: ["tok", "en", "-for-test"].join("") };
+
+  const run = io({ env });
+  const busy = await settings("busy.json", { stateDir: join(dir, "s1"), port: blocker.address().port });
+  assert.equal(await main(busy, run.opts), 3);
+  assert.equal((await alerts()).length, 1);
+  assert.equal((await alerts())[0].code, "config");
+
+  await rm(out);
+  const file = join(dir, "plain-file");
+  await writeFile(file, "x");
+  const bad = await settings("bad.json", { stateDir: join(file, "state"), port: 0 });
+  assert.equal(await main(bad, io({ env }).opts), 3);
+  assert.equal((await alerts()).length, 1);
 });
 
 test("a failed alert run for a refused start is logged and the exit code stays", async () => {
