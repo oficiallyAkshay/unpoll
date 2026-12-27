@@ -159,11 +159,15 @@ jobs:
           echo "${GITLEAKS_DIGEST}  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/gitleaks-bin"
           tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP/gitleaks-bin" gitleaks
-      - name: Run the leak gate on this commit
+      - name: Run the leak gate on this commit (public rules only)
         env:
           SPILLPROOF_GITLEAKS: ${{ runner.temp }}/gitleaks-bin/gitleaks
           SPILLPROOF_FINDINGS_DIR: ${{ runner.temp }}/spillproof-findings
         run: |
+          # Public rules only, as the pull request checks run. Spillproof reads a private word list from the config
+          # repository of the owner named by the origin remote; public CI has no sign-in for it. Dropping the remote
+          # means no private repository is read. A scan that cannot run writes no report, and the next step refuses.
+          git -C candidate remote remove origin
           rm -f "$RUNNER_TEMP/leak-gate-report.json"
           node tool/bin/spillproof.mjs candidate --allow-no-wordlist --report > "$RUNNER_TEMP/leak-gate-report.json" || true
       - name: Refuse unless the leak gate ran and passed for this commit
