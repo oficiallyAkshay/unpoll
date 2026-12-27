@@ -5,7 +5,7 @@ import { DEFAULTS, SCHEMA_VERSION } from "../contract/spec.mjs";
 import { describeIssues } from "../contract/validate.mjs";
 import { isValidBackoff } from "../ports/backoff.mjs";
 import { SETTING_ENV } from "../ports/env-names.mjs";
-import { codedError } from "../shell/read-body.mjs";
+import { codedError } from "../ports/coded-error.mjs";
 
 const SETTING_DEFAULTS = Object.freeze({
   host: DEFAULTS.host,
@@ -131,25 +131,6 @@ export async function readConfigFile(path) {
   }
   if (!isRecord(parsed)) throw codedError("config", `settings file ${path} must hold one JSON object`);
   return parsed;
-}
-
-// A source polls (poll() with toEvent()), reads a cursor feed (startCursor()
-// with readAfter()), takes pushes (parse() with toInputs()), or a read with
-// pushes. problem says why a source cannot be used, or is null. Half a pair is a
-// problem even beside a whole one: the source would run with that way off. Two
-// ways to read are a problem too: they would share one instance.
-export function classifySource(source) {
-  const has = (name) => typeof source?.[name] === "function";
-  const poll = has("poll") && has("toEvent");
-  const cursor = has("startCursor") && has("readAfter");
-  const push = has("parse") && has("toInputs");
-  let problem = null;
-  if (has("poll") !== has("toEvent")) problem = "poll() and toEvent() go together";
-  else if (has("startCursor") !== has("readAfter")) problem = "startCursor() and readAfter() go together";
-  else if (has("parse") !== has("toInputs")) problem = "parse() and toInputs() go together";
-  else if (poll && cursor) problem = "it has both poll() and readAfter(); give one way to read";
-  else if (!poll && !cursor && !push) problem = "it has neither poll() with toEvent(), startCursor() with readAfter(), nor parse() with toInputs()";
-  return { poll, cursor, push, problem };
 }
 
 // A pushed input made whole: which source and which watch of it gave it.

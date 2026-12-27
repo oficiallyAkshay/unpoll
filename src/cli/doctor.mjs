@@ -1,6 +1,7 @@
 import { access, constants } from "node:fs/promises";
 import { delimiter, dirname, join } from "node:path";
-import { classifySource, loadSource } from "../config/index.mjs";
+import { classifySource } from "../contract/spec.mjs";
+import { loadSource } from "../config/index.mjs";
 import { EXIT_CODES } from "../contract/spec.mjs";
 import { parseCommand } from "../delivery/index.mjs";
 import { liveLockHolder } from "../lock/index.mjs";

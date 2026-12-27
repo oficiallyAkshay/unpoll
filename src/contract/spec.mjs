@@ -116,3 +116,25 @@ export const DEFAULTS = Object.freeze({
   senderWindowMs: 600000,
   backoff: Object.freeze({ baseMs: 1000, factor: 2, maxMs: 300000, jitter: 0.2 }),
 });
+
+// A source polls (poll() with toEvent()), reads a cursor feed (startCursor()
+// with readAfter()), takes pushes (parse() with toInputs()), or a read with
+// pushes. problem says why a source cannot be used, or is null. Half a pair is a
+// problem even beside a whole one: the source would run with that way off. Two
+// ways to read are a problem too: they would share one instance.
+export function classifySource(source) {
+  const has = (name) => typeof source?.[name] === "function";
+  const poll = has("poll") && has("toEvent");
+  const cursor = has("startCursor") && has("readAfter");
+  const push = has("parse") && has("toInputs");
+  let problem = null;
+  if (has("poll") !== has("toEvent")) problem = "poll() and toEvent() go together";
+  else if (has("startCursor") !== has("readAfter")) problem = "startCursor() and readAfter() go together";
+  else if (has("parse") !== has("toInputs")) problem = "parse() and toInputs() go together";
+  else if (poll && cursor) problem = "it has both poll() and readAfter(); give one way to read";
+  else if (!poll && !cursor && !push) problem = "it has neither poll() with toEvent(), startCursor() with readAfter(), nor parse() with toInputs()";
+  return { poll, cursor, push, problem };
+}
+
+// Health times its own alert repeats by this; alerts uses it as the default.
+export const DEFAULT_REPEAT_MS = 10 * 60 * 1000;

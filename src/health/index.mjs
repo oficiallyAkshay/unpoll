@@ -1,4 +1,4 @@
-import { DEFAULT_REPEAT_MS } from "../alerts/index.mjs";
+import { DEFAULT_REPEAT_MS } from "../contract/spec.mjs";
 import { systemClock } from "../ports/clock.mjs";
 
 const DEFAULT_STUCK_AFTER_MS = 10 * 60 * 1000;

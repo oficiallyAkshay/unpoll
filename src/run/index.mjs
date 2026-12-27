@@ -1,7 +1,8 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { createAlerts, createCommandSink } from "../alerts/index.mjs";
-import { classifySource, completeInput, loadSource } from "../config/index.mjs";
+import { completeInput, loadSource } from "../config/index.mjs";
+import { classifySource } from "../contract/spec.mjs";
 import { EXIT_CODES } from "../contract/spec.mjs";
 import { createDelivery, parseCommand } from "../delivery/index.mjs";
 import { createHealth } from "../health/index.mjs";
@@ -10,7 +11,7 @@ import { pause, systemClock } from "../ports/clock.mjs";
 import { systemRandom } from "../ports/random.mjs";
 import { createPipeline } from "../pipeline/index.mjs";
 import { createPoller } from "../poll/index.mjs";
-import { codedError } from "../shell/read-body.mjs";
+import { codedError } from "../ports/coded-error.mjs";
 import { createBearerVerifier, createHandler, startReceiver } from "../shell/index.mjs";
 import { openState } from "../state/index.mjs";
 

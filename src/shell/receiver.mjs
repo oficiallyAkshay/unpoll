@@ -1,6 +1,7 @@
 import { createServer as httpCreateServer } from "node:http";
 import { DEFAULTS } from "../contract/spec.mjs";
-import { codedError, readBodyCapped } from "./read-body.mjs";
+import { codedError } from "../ports/coded-error.mjs";
+import { readBodyCapped } from "./read-body.mjs";
 
 function parseJson(body) {
   try {

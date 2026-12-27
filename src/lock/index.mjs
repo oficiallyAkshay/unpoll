@@ -4,7 +4,7 @@ import { uptime } from "node:os";
 import { promisify } from "node:util";
 import { basename, dirname, join } from "node:path";
 import { systemRandom } from "../ports/random.mjs";
-import { codedError } from "../shell/read-body.mjs";
+import { codedError } from "../ports/coded-error.mjs";
 
 function processIsAlive(pid) {
   try {
