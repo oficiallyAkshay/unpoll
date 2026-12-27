@@ -28,12 +28,15 @@ export const defaultWatch = (nowMs = () => START) => ({ requestBody }) => ({
 // A Calendar client whose calls are recorded in calls, as [name, params].
 export function fakeCalendar({ list, watch = defaultWatch(), stop = () => ({}) }) {
   const calls = [];
-  const record = (name, handler) => async (params) => {
+  const signals = [];
+  const record = (name, handler) => async (params, opts) => {
     calls.push([name, params]);
+    signals.push([name, opts?.signal]);
     return handler(params);
   };
   return {
     calls,
+    signals,
     events: { list: record("list", list), watch: record("watch", watch) },
     channels: { stop: record("stop", stop) },
   };

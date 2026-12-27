@@ -2,6 +2,7 @@ import { refreshingToken } from "unpoll/auth";
 import { createFileStore, createMemoryStore } from "unpoll";
 import { randomUUID as systemUuid } from "node:crypto";
 import { ensureChannel, isChannelDead, newChannelToken, stopRetired } from "./channel.mjs";
+import { REFRESH_TIMEOUT_MS } from "./constants.mjs";
 import { createCalendarClient } from "./client.mjs";
 import { describeHeadersForLog, findChannel, parseChannelHeaders, redactor } from "./push.mjs";
 import { feedId, hashToken, splitFeedId, syncCalendar } from "./sync.mjs";
@@ -135,28 +136,28 @@ export async function create(options = {}) {
 
   const failing = new Map();
 
-  const syncOne = (calendarId) =>
-    syncCalendar({ client, calendarId, rec: state.calendars[calendarId], cancelled: state.cancelled, save, now });
+  const syncOne = (calendarId, signal) =>
+    syncCalendar({ client, calendarId, rec: state.calendars[calendarId], cancelled: state.cancelled, save, now, signal });
 
   const refresh = (calendarId) =>
     serial(async () => {
       try {
-        await syncOne(calendarId);
+        await syncOne(calendarId, AbortSignal.timeout(REFRESH_TIMEOUT_MS));
       } finally {
         await flush();
       }
     }).catch((err) => say("warn", "a refresh after a push failed", { calendarId, error: redact(err?.message) }));
 
-  const pollOnce = async () => {
+  const pollOnce = async ({ signal } = {}) => {
     const failures = [];
     if (state.retired.length > 0 && typeof client.channels?.stop === "function") {
         const onError = (err) => say("warn", "a retired channel could not be stopped", { error: redact(err?.message) });
-        await stopRetired({ client, rec: state, save, onError });
+        await stopRetired({ client, rec: state, save, onError, signal });
       }
       for (const calendarId of calendars) {
         let alive = true;
         try {
-          await syncOne(calendarId);
+          await syncOne(calendarId, signal);
           failing.delete(calendarId);
         } catch (err) {
           failing.set(calendarId, (failing.get(calendarId) ?? 0) + 1);
@@ -176,6 +177,7 @@ export async function create(options = {}) {
             now,
             randomUUID,
             randomToken,
+            signal,
             onError: (err) => say("warn", "a retired channel could not be stopped", { calendarId, error: redact(err?.message) }),
           });
         } catch (err) {
@@ -199,10 +201,10 @@ export async function create(options = {}) {
   const source = {
     name: "gcal",
 
-    async poll() {
+    async poll({ signal } = {}) {
       return serial(async () => {
         try {
-          return await pollOnce();
+          return await pollOnce({ signal });
         } finally {
           await flush();
         }
