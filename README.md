@@ -65,7 +65,7 @@ There are two ways to receive events.
 
 - Exit 0 means delivered. If the command also prints a JSON reply, that reply decides: a status of delivered, retry or permanent, with an optional reason, and for retry an optional wait in milliseconds. Output that is not such a reply counts as delivered.
 - Any other exit, a command that cannot start, or a command that runs past the time limit (30 seconds by default) is a retry. A command past the limit is killed with every process it started.
-- A permanent reply, or a retry after the last allowed attempt (8 by default), moves the event to the quarantine.
+- A permanent reply, or a retry after the last allowed attempt (14 by default, about 28 minutes of retries), moves the event to the quarantine.
 - Events of one instance are delivered in order. A retry holds back the later events of that instance.
 
 **Deliver hook.** A program that embeds unpoll passes a deliver function instead of a command. The function gets the event and resolves with the same reply: delivered, retry or permanent. A function that throws is a retry.
