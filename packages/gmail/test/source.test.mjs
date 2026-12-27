@@ -111,13 +111,16 @@ test("an expired cursor with no backfill logs one warning that names the skipped
   assert.deepEqual(await broken.readAfter({ startHistoryId: "12" }), read);
 });
 
-test("a refused sign-in (401) is an auth error that is not transient; other errors pass as they are", async () => {
-  const refused = create(base({ client: fakeClient({ historyError: gmailError(401) }) }));
-  await assert.rejects(refused.readAfter({ startHistoryId: "1" }), { code: "auth", transient: false });
+test("a refused sign-in (401) keeps the shared caller's auth error as it is; other errors pass as they are", async () => {
+  const fetch = async () => ({ ok: false, status: 401, text: async () => "" });
+  const real = createGmailClient({ fetch, getAccessToken: async () => "tok" });
+  const refused = create(base({ client: real }));
+  await assert.rejects(refused.readAfter({ startHistoryId: "1" }), { code: "auth", status: 401, transient: false, message: "Gmail refused the request (401)" });
+  await assert.rejects(refused.startCursor(), { code: "auth", message: "Gmail refused the request (401)" });
+  const plain = create(base({ client: fakeClient({ historyError: gmailError(401) }) }));
+  await assert.rejects(plain.readAfter({ startHistoryId: "1" }), { code: 401 });
   const busy = create(base({ client: fakeClient({ historyError: gmailError(500) }) }));
   await assert.rejects(busy.readAfter({ startHistoryId: "1" }), { code: 500 });
-  const noProfile = create(base({ client: Object.assign(fakeClient(), { getProfile: async () => Promise.reject(gmailError(401)) }) }));
-  await assert.rejects(noProfile.startCursor(), { code: "auth" });
 });
 
 test("oauth settings build the source, and its token request goes to Google's token address", async (t) => {
