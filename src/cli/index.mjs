@@ -68,6 +68,16 @@ const REFUSED_START = {
   locked: "another unpoll holds the lock, so this one did not start",
 };
 
+const HELP_HINT = "see 'unpoll --help'";
+
+// One line in unpoll's words for a fault of the option parser, never its own text.
+function parseFault(err) {
+  const option = /'(--?[^']+?)'/.exec(err.message)?.[1];
+  if (err.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") return `unknown option ${option ?? ""}; ${HELP_HINT}`.replace("  ", " ");
+  if (err.code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE") return `option ${option ?? ""} needs a value; ${HELP_HINT}`.replace("  ", " ");
+  return `the command line could not be read; ${HELP_HINT}`;
+}
+
 const number = (text) => (text === undefined ? undefined : Number(text));
 
 async function settingsFrom(values, env) {
@@ -112,7 +122,7 @@ export async function main(
     try {
       parsed = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true });
     } catch (err) {
-      throw codedError("usage", err.message);
+      throw codedError("usage", parseFault(err));
     }
     const { values, positionals } = parsed;
     if (values.version) {
@@ -124,8 +134,8 @@ export async function main(
       return EXIT_CODES.ok;
     }
     const [name, ...extra] = positionals;
-    if (name !== "run" && name !== "doctor") throw codedError("usage", name ? `unknown command ${name}\n${USAGE}` : USAGE);
-    if (extra.length) throw codedError("usage", `unexpected argument ${extra[0]}`);
+    if (name !== "run" && name !== "doctor") throw codedError("usage", name ? `unknown command ${name}; ${HELP_HINT}` : `no command given (run or doctor); ${HELP_HINT}`);
+    if (extra.length) throw codedError("usage", `unexpected argument ${extra[0]}; ${HELP_HINT}`);
 
     const command = commandFrom(values["deliver-command"] ?? env[DELIVER_COMMAND_ENV], "deliver command");
     const alertCommand = commandFrom(values["alert-command"] ?? env[ALERT_COMMAND_ENV], "alert command");

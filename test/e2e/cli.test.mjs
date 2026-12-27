@@ -21,6 +21,14 @@ function io(extra = {}) {
 }
 const text = (lines) => lines.join("");
 
+// Settings with one polling source, so doctor has something to check.
+async function oneSource(dir, stateDir) {
+  const file = join(dir, "one-source.json");
+  const module = join(process.cwd(), "src/testing/kit/poll-only.mjs");
+  await writeFile(file, JSON.stringify({ stateDir, sources: [{ name: "feed", instance: "main", module }] }));
+  return ["--config", file];
+}
+
 test("exit 0: help and version", async () => {
   const a = io();
   assert.equal(await main(["--help"], a.opts), 0);
@@ -36,6 +44,28 @@ test("exit 2: every kind of wrong use", async () => {
     assert.equal(await main(argv, run.opts), 2, argv.join(" "));
     assert.match(text(run.err), /^unpoll: /);
   }
+});
+
+test("a bad option prints one short line that names --help, never the parser's own advice", async () => {
+  const run = io();
+  assert.equal(await main(["--nope"], run.opts), 2);
+  const lines = text(run.err).trimEnd().split("\n");
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^unpoll: unknown option --nope; see 'unpoll --help'$/);
+  for (const argv of [[], ["fly"], ["run", "--config"]]) {
+    const other = io();
+    assert.equal(await main(argv, other.opts), 2);
+    const out = text(other.err).trimEnd().split("\n");
+    assert.equal(out.length, 1, argv.join(" "));
+    assert.match(out[0], /--help/);
+  }
+});
+
+test("doctor says that no source is set, so a run would do nothing", async (t) => {
+  const dir = await scratch(t);
+  const run = io();
+  assert.equal(await main(["doctor", "--state-dir", join(dir, "s"), "--deliver-command", NODE], run.opts), 3);
+  assert.match(text(run.out), /FAIL config: no source is set, so a run would do nothing/);
 });
 
 test("exit 3: settings that are missing or wrong", async (t) => {
@@ -109,7 +139,7 @@ test("the run is given the deliver command from a flag or the environment, and t
 test("doctor: exit 0 when all is well, and it names each check", async (t) => {
   const dir = await scratch(t);
   const run = io();
-  assert.equal(await main(["doctor", "--state-dir", join(dir, "s"), "--deliver-command", NODE], run.opts), 0);
+  assert.equal(await main(["doctor", ...(await oneSource(dir, join(dir, "s"))), "--deliver-command", NODE], run.opts), 0);
   const report = text(run.out);
   for (const name of ["config", "state folder", "deliver command", "process", "health"]) assert.match(report, new RegExp(`ok   ${name}:`));
 });
@@ -121,7 +151,7 @@ test("doctor: a lock written before this boot means not running, even when its p
   const file = join(stateDir, "unpoll.lock");
   const doctor = async () => {
     const run = io();
-    await main(["doctor", "--state-dir", stateDir, "--deliver-command", NODE], run.opts);
+    await main(["doctor", ...(await oneSource(dir, stateDir)), "--deliver-command", NODE], run.opts);
     return text(run.out);
   };
   // This test's own pid is alive; the record says another boot, and the file is older than this boot.
@@ -170,7 +200,7 @@ test("doctor: exit 6 for an unhealthy report, 1 for a degraded or unreadable one
   const report = join(state, "health", "status.json");
   const doctor = async () => {
     const run = io();
-    return [await main(["doctor", "--state-dir", state, "--deliver-command", NODE], run.opts), text(run.out)];
+    return [await main(["doctor", ...(await oneSource(dir, state)), "--deliver-command", NODE], run.opts), text(run.out)];
   };
   await writeFile(report, JSON.stringify({ status: "unhealthy", reasons: ["stopped after a failed write: main"], checkedAt: "2026-01-01T00:00:00.000Z" }));
   const [bad, badText] = await doctor();
@@ -191,7 +221,7 @@ test("doctor shows a live process by the lock it holds", async (t) => {
   const lock = await acquireLock(join(state, "unpoll.lock"));
   t.after(() => lock.release());
   const run = io();
-  assert.equal(await main(["doctor", "--state-dir", state, "--deliver-command", NODE], run.opts), 0);
+  assert.equal(await main(["doctor", ...(await oneSource(dir, state)), "--deliver-command", NODE], run.opts), 0);
   assert.match(text(run.out), new RegExp(`process: running as ${process.pid}`));
 });
 
