@@ -26,7 +26,7 @@ The two adapters came in with their history, rewritten into their folders (`git 
 | Its twin here | `87a27ec` | `61f0bf6` |
 | `git merge-base --is-ancestor <twin> main` | yes | yes |
 | Files of the last old package commit that differ from its twin | none | none |
-[removed]
+| Files of the old main head that differ from the folder here, in `src`, `test`, `docs`, `LICENSE`, `CONTRIBUTING.md` | none | none |
 
 The old main commits with no twin here touch only paths that the move left out on purpose: the adapter's own site (`site/`), logo (`assets/`), workflows and issue forms (`.github/`), design screenshots (`.shots/`), and the last README line that names the move. The one ci and release workflow here replaces the old workflows, and the one site here carries the adapter pages. Every old commit stays readable in the archived repository.
 
