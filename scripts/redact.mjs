@@ -25,7 +25,7 @@ const TEXT_KEYS = new Set(["snippet", "raw", "subject", "summary", "description"
 const URL_KEYS = new Set(["pushEndpoint", "address", "htmlLink", "hangoutLink"]);
 
 // Credential shapes found anywhere in a string, whatever its key.
-export const TOKEN_PATTERNS = Object.freeze([
+const TOKEN_PATTERNS = Object.freeze([
   /ya29\.[\w.-]+/g, // OAuth access token
   /1\/\/[\w-]{20,}/g, // OAuth refresh token
   /GOCSPX-[\w-]+/g, // OAuth client secret
@@ -33,7 +33,7 @@ export const TOKEN_PATTERNS = Object.freeze([
   /eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+/g, // JSON web token
   /4\/0[\w-]{20,}/g, // OAuth authorization code
 ]);
-export const EMAIL_PATTERN = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
+const EMAIL_PATTERN = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g;
 
 function redactString(s) {
   let out = s;
