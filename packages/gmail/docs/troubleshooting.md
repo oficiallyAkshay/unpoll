@@ -6,7 +6,7 @@ A required setting is empty: `account`, or `oauth.clientId` when no `client` is 
 
 ## unpoll stops with exit 4
 
-Gmail refused the sign-in (401), or Google refused the refresh token. Sign in again and put the new refresh token in the environment.
+Gmail refused the request (401), or Google refused the refresh token. Sign in again and put the new refresh token in the environment.
 
 ## Every push is refused
 
