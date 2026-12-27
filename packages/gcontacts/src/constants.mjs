@@ -4,8 +4,6 @@ export const WINDOW_MS = 60 * 1000;
 
 // A read answered 429 is tried again after a wait, this many times in all.
 export const MAX_ATTEMPTS = 5;
-export const BACKOFF_BASE_MS = 1000;
-export const BACKOFF_MAX_MS = 60 * 1000;
 
 export const DEFAULT_PERSON_FIELDS = "names,emailAddresses,phoneNumbers";
 

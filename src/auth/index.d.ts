@@ -22,3 +22,25 @@ export function requestWithFreshToken<R extends { status: number }>(
   getAccessToken: (options?: { force?: boolean }) => Promise<string>,
   send: (token: string) => Promise<R>,
 ): Promise<R>;
+
+/** Milliseconds to wait before read number `attempt` again: Retry-After, else the core backoff (at most 60000). */
+export function retryDelayMs(attempt: number, err?: { retryAfterMs?: number }): number;
+
+/** The one error of the Google clients. */
+export function googleError(name: string, res: { status: number; headers?: { get(name: string): string | null } }, body?: string): Error & { code: string | number; status: number; transient: boolean; retryAfterMs?: number };
+
+export interface GoogleCallOptions {
+  method?: string;
+  query?: Record<string, unknown>;
+  body?: unknown;
+  signal?: AbortSignal;
+}
+
+/** One request path for a Google REST client: URL, token, abort signal, JSON read, failure mapping. */
+export function createGoogleCaller(options: {
+  name: string;
+  base: string;
+  fetch?: typeof fetch;
+  getAccessToken: (options?: { force?: boolean }) => Promise<string>;
+  fail?: (res: { status: number }, body: string) => object | undefined;
+}): (path: string, options?: GoogleCallOptions) => Promise<any>;
