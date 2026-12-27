@@ -22,15 +22,27 @@ function stripSenderText(value) {
   return out;
 }
 
-// The address of a From header ("Name <a@b>" or "a@b"), lowercased, or "".
+// The address part of a From header ("Name <a@b>" or "a@b"): the text after the
+// last "<", or the last space-separated token, without a trailing ">". It holds
+// exactly one "@" between two non-empty sides and none of the characters < > ; , "
+// or white space. Linear in the header length: no pattern can backtrack on it.
+function parseAddress(from) {
+  const text = String(from ?? "").trim();
+  const open = text.lastIndexOf("<");
+  const tail = open >= 0 ? text.slice(open + 1) : text.split(/\s+/).pop();
+  const address = tail.endsWith(">") ? tail.slice(0, -1) : tail;
+  const at = address.indexOf("@");
+  if (at < 1 || at === address.length - 1 || address.indexOf("@", at + 1) >= 0) return null;
+  if (/[<>\s;,"]/.test(address)) return null;
+  return { address: address.toLowerCase(), domain: address.slice(at + 1).toLowerCase() };
+}
+
 export function addressOf(from) {
-  const match = /([^<>\s;,"]+@[^<>\s;,"]+)>?\s*$/.exec(String(from ?? "").trim());
-  return match ? match[1].toLowerCase() : "";
+  return parseAddress(from)?.address ?? "";
 }
 
 export function domainOf(from) {
-  const match = /@([^>\s;,"]+)>?\s*$/.exec(String(from ?? "").trim());
-  return match ? match[1].toLowerCase() : "";
+  return parseAddress(from)?.domain ?? "";
 }
 
 // headers: Gmail payload headers [{ name, value }]. Only an Authentication-Results
