@@ -153,8 +153,9 @@ export async function startUnpoll({
       throw err?.code === "locked" ? err : folderFault();
     });
     cleanups.push(() => lock.release());
+    let tellDamaged = () => {};
     const state = oneAtATime(
-      await openState(config.stateDir, stateOptions).catch(() => {
+      await openState(config.stateDir, { ...stateOptions, onDamaged: (name) => tellDamaged(name) }).catch(() => {
         throw folderFault();
       }),
     );
@@ -195,6 +196,8 @@ export async function startUnpoll({
         sent.finally(() => pendingAlerts.delete(sent));
       },
     };
+
+    tellDamaged = (name) => host.alert({ code: "damaged", message: `a saved value could not be read and was set aside: ${name}`, file: name });
 
     const pipeline = createPipeline({
       state,
