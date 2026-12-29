@@ -51,7 +51,7 @@ jobs:
 
       - name: spillproof
         if: ${{ !cancelled() }}
-        uses: oficiallyAkshay/spillproof@9bfc5cc025abde307e702271bdec6021b96a9d0b # v0.3.9
+        uses: oficiallyAkshay/spillproof@5b91aacbb01a7b56793deb39db03666607285e05 # v0.3.10
 
       - name: Put the base lockfile beside the head one
         id: osv-base
