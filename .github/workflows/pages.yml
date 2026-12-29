@@ -3,6 +3,7 @@
 # there is no push or release trigger, so a package without site/, or a private repository where Pages is not enabled,
 # gets no failing run on every merge to main. Every step after the checkout is skipped unless site/index.html exists
 # (hashFiles needs the checkout and is not available in a job-level if, so the guard sits on each step).
+# The configure step turns Pages on (build from GitHub Actions) when the site was never enabled.
 # Read-only token apart from the two permissions Pages needs; no secret, no publish.
 #
 # Every action is pinned to the full commit of its release tag (configure-pages v6.0.0, upload-pages-artifact
@@ -33,6 +34,8 @@ jobs:
           persist-credentials: false
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
         if: hashFiles('site/index.html') != ''
+        with:
+          enablement: true
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: hashFiles('site/index.html') != ''
         with:
