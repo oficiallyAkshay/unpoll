@@ -59,4 +59,4 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           printf '{"version":"1.0","repository":"%s","clonometer_branch":"badges","store_branch":"footfall","sources":[{"id":"clonometer","adapter":"clonometer"}]}\n' "$REPOSITORY" > footfall.config.json
-      - uses: oficiallyAkshay/footfall@66091f63dd517c08cd92f80a88c10e6eccc44054 # v1.0.0
+      - uses: oficiallyAkshay/footfall@82baff587d6ce77f05e111b239a541a368003d77 # v1.0.0
