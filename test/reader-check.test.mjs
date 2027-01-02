@@ -93,7 +93,7 @@ test('every named test exists at the recorded packed commit', (t) => {
 });
 
 test('the packed-commit check fails for a commit that lacks a named test', () => {
-  const names = namesAtCommit('634edd6be29b46e9389760c973f1178202d5f397', 'packages/imessage/test/imessage.test.mjs');
+  const names = namesAtCommit('6681e53f445934e3026783d9e1d776c7a0b6c680', 'packages/imessage/test/imessage.test.mjs');
   if (names === null) return; // old commit not in this checkout
   assert.equal(exists('the cursor moves only after delivery succeeded', names), false);
 });
